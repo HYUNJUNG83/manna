@@ -267,7 +267,7 @@
                         <label class="block text-xs font-bold text-slate-700 mb-1">본인 연락처</label>
                         <input type="tel" id="form-phone" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl outline-none" placeholder="010-0000-0000">
                     </div>
-                    <div>
+                    <div id="form-school-wrap">
                         <label class="block text-xs font-bold text-slate-700 mb-1">학교명</label>
                         <input type="text" id="form-school" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl outline-none" placeholder="예: OO중학교">
                     </div>
@@ -790,6 +790,7 @@
                 : (role === 'teacher' ? '선생님 등록' : '학생 등록');
 
             document.getElementById('form-teacher-position-wrap').classList.toggle('hidden', role !== 'teacher');
+            document.getElementById('form-school-wrap').classList.toggle('hidden', role === 'teacher');
             document.getElementById('form-family-wrap').classList.toggle('hidden', role === 'teacher');
 
             document.getElementById('form-name').value = existing?.name || '';
@@ -883,7 +884,7 @@
                 siblings: document.getElementById('form-siblings').value.trim(),
                 baptism: document.getElementById('form-baptism').value,
                 birth: document.getElementById('form-birth').value,
-                school: document.getElementById('form-school').value.trim(),
+                school: role === 'teacher' ? '' : document.getElementById('form-school').value.trim(),
                 address: document.getElementById('form-address').value.trim(),
                 memo: document.getElementById('form-memo').value.trim(),
                 photo: currentFormPhoto
