@@ -1,0 +1,2486 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>중등부 주일 출결 및 명부 관리</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Pretendard / Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans KR"', 'Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            200: '#c7d2fe',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Noto Sans KR', 'Inter', sans-serif;
+            background-color: #f8fafc;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        .tab-active {
+            border-bottom: 3px solid #4f46e5;
+            color: #4f46e5;
+            font-weight: 700;
+        }
+        @keyframes slideUp {
+            from { transform: translateY(100%); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        .toast-enter {
+            animation: slideUp 0.25s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <!-- 상단 헤더 -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between py-3 sm:py-4 gap-3">
+                <!-- 로고 & 타이틀 -->
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-2.5">
+                        <div class="bg-indigo-600 text-white p-2 rounded-xl shadow-sm">
+                            <i data-lucide="church" class="w-6 h-6"></i>
+                        </div>
+                        <div>
+                            <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">만나중등부 출결·명부 시스템</h1>
+                            <p class="text-xs text-slate-500">1학년(4반) · 2학년(4반) · 3학년(3반) · 교사 통합관리</p>
+                        </div>
+                    </div>
+                    <!-- 모바일 백업/메뉴 버튼 -->
+                    <div class="flex sm:hidden items-center gap-1.5">
+                        <button onclick="openSheetSyncModal()" id="mobile-sync-btn" class="p-2 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded-lg border border-emerald-200" title="구글 시트 연동">
+                            <i data-lucide="cloud" class="w-5 h-5"></i>
+                        </button>
+                        <button onclick="openBackupModal()" class="p-2 text-slate-600 hover:bg-slate-100 rounded-lg border border-slate-200" title="데이터 백업 및 공유">
+                            <i data-lucide="share-2" class="w-5 h-5"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 우측 유틸리티 버튼 (데스크탑) -->
+                <div class="hidden sm:flex items-center gap-2">
+                    <button onclick="openSheetSyncModal()" id="desktop-sync-btn" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-300 rounded-lg transition">
+                        <span id="sync-status-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+                        <span id="sync-status-text">Google 시트 연동</span>
+                    </button>
+                    <button onclick="syncFromGoogleSheet(true)" id="manual-refresh-btn" class="hidden inline-flex items-center gap-1 px-2.5 py-2 text-xs font-medium text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-lg transition" title="구글 시트에서 최신 데이터 불러오기">
+                        <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                        새로고침
+                    </button>
+                    <button onclick="exportCSV()" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition">
+                        <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+                        엑셀(CSV) 다운로드
+                    </button>
+                    <button onclick="openBackupModal()" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white hover:bg-slate-50 border border-slate-300 rounded-lg transition">
+                        <i data-lucide="database" class="w-4 h-4"></i>
+                        백업/복원
+                    </button>
+                </div>
+            </div>
+
+            <!-- 메인 탭 네비게이션 -->
+            <nav class="flex space-x-6 overflow-x-auto no-scrollbar -mb-px">
+                <button onclick="switchMainTab('attendance')" id="tab-btn-attendance" class="tab-active whitespace-nowrap py-3 px-1 text-sm font-medium flex items-center gap-2 transition">
+                    <i data-lucide="check-square" class="w-4 h-4"></i>
+                    주일 출석체크
+                </button>
+                <button onclick="switchMainTab('directory')" id="tab-btn-directory" class="whitespace-nowrap py-3 px-1 text-sm font-medium text-slate-500 hover:text-slate-700 flex items-center gap-2 transition">
+                    <i data-lucide="users" class="w-4 h-4"></i>
+                    학생·선생님 명부
+                </button>
+                <button onclick="switchMainTab('stats')" id="tab-btn-stats" class="whitespace-nowrap py-3 px-1 text-sm font-medium text-slate-500 hover:text-slate-700 flex items-center gap-2 transition">
+                    <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+                    출결 통계 &amp; 생일자
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- 메인 컨텐츠 영역 -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+        <!-- ===================================================================== -->
+        <!-- TAB 1: 주일 출석체크                                                    -->
+        <!-- ===================================================================== -->
+        <section id="view-attendance" class="space-y-6">
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+                    <!-- 주일 날짜 선택기 -->
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-md bg-indigo-50 text-indigo-700">
+                            <i data-lucide="calendar" class="w-3.5 h-3.5"></i> 예배 주일
+                        </span>
+                        <div class="flex items-center bg-slate-100 rounded-xl p-1">
+                            <button onclick="changeSunday(-7)" class="p-2 hover:bg-white rounded-lg text-slate-600 transition shadow-none hover:shadow-xs" title="이전 주일">
+                                <i data-lucide="chevron-left" class="w-5 h-5"></i>
+                            </button>
+                            <input type="date" id="sunday-date-picker" onchange="handleDateChange(this.value)" class="bg-transparent font-bold text-slate-900 text-sm sm:text-base px-2 py-1 focus:outline-none cursor-pointer">
+                            <button onclick="changeSunday(7)" class="p-2 hover:bg-white rounded-lg text-slate-600 transition shadow-none hover:shadow-xs" title="다음 주일">
+                                <i data-lucide="chevron-right" class="w-5 h-5"></i>
+                            </button>
+                        </div>
+                        <button onclick="setToRecentSunday()" class="px-3 py-2 text-xs font-semibold bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-xl transition">
+                            이번 주일
+                        </button>
+                        <span id="sunday-badge-label" class="text-xs font-medium text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-full"></span>
+                    </div>
+
+                    <!-- 일괄 처리 버튼 -->
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button onclick="markFilteredAllPresent()" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-xs transition">
+                            <i data-lucide="check-check" class="w-4 h-4"></i>
+                            현재 목록 전원 출석
+                        </button>
+                        <button onclick="resetFilteredAttendance()" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition">
+                            <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                            초기화
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 실시간 주일 출결 현황 요약 카드 -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4" id="attendance-summary-cards"></div>
+            </div>
+
+            <!-- 대상 및 학년/반 필터 바 -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="flex items-center gap-2 overflow-x-auto no-scrollbar">
+                        <button onclick="setAttendanceTarget('student')" id="att-target-student" class="px-4 py-2 rounded-xl text-sm font-bold bg-indigo-600 text-white shadow-xs transition whitespace-nowrap">
+                            학생 출석부
+                        </button>
+                        <button onclick="setAttendanceTarget('teacher')" id="att-target-teacher" class="px-4 py-2 rounded-xl text-sm font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition whitespace-nowrap">
+                            선생님(교사) 출석부
+                        </button>
+                    </div>
+
+                    <div class="relative w-full sm:w-64">
+                        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                        <input type="text" id="att-search-input" oninput="renderAttendanceList()" placeholder="이름 또는 반 검색..." class="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
+                    </div>
+                </div>
+
+                <div id="att-class-filters" class="pt-2 border-t border-slate-100 space-y-2">
+                    <div class="flex flex-wrap items-center gap-1.5" id="att-grade-buttons"></div>
+                    <div class="flex flex-wrap items-center gap-1.5" id="att-ban-buttons"></div>
+                </div>
+            </div>
+
+            <div id="attendance-list-container" class="space-y-3"></div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- TAB 2: 학생·선생님 인적사항 명부                                        -->
+        <!-- ===================================================================== -->
+        <section id="view-directory" class="hidden space-y-6">
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-900">중등부 통합 인적사항 명부</h2>
+                        <p class="text-xs text-slate-500">모든 선생님이 학생들의 연락처, 생년월일, 학교, 특이사항을 조회하고 관리할 수 있습니다.</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="openMemberModal('student')" class="inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-xs transition">
+                            <i data-lucide="user-plus" class="w-4 h-4"></i>
+                            학생 등록
+                        </button>
+                        <button onclick="openMemberModal('teacher')" class="inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-xl transition">
+                            <i data-lucide="shield-plus" class="w-4 h-4"></i>
+                            선생님 등록
+                        </button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-3 border-t border-slate-100">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">구분</label>
+                        <select id="dir-filter-role" onchange="handleDirRoleChange()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-indigo-500 outline-none">
+                            <option value="all">전체 (학생 + 선생님)</option>
+                            <option value="student" selected>학생 전체</option>
+                            <option value="teacher">선생님(교사) 전체</option>
+                        </select>
+                    </div>
+                    <div id="dir-grade-wrapper">
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">학년</label>
+                        <select id="dir-filter-grade" onchange="handleDirGradeChange()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-indigo-500 outline-none">
+                            <option value="all">전체 학년</option>
+                            <option value="1">중학교 1학년 (4개 반)</option>
+                            <option value="2">중학교 2학년 (4개 반)</option>
+                            <option value="3">중학교 3학년 (3개 반)</option>
+                        </select>
+                    </div>
+                    <div id="dir-ban-wrapper">
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">반</label>
+                        <select id="dir-filter-ban" onchange="renderDirectory()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-indigo-500 outline-none">
+                            <option value="all">전체 반</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">통합 검색</label>
+                        <div class="relative">
+                            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                            <input type="text" id="dir-search-input" oninput="renderDirectory()" placeholder="이름, 학교, 연락처, 생일..." class="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-between px-1">
+                <p class="text-sm font-semibold text-slate-700" id="directory-count-label">총 0명</p>
+                <div class="flex items-center gap-2 text-xs text-slate-500">
+                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-medium">
+                        🎂 이번 달 생일자 강조
+                    </span>
+                </div>
+            </div>
+
+            <div id="directory-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- TAB 3: 출결 통계 & 이달의 생일자                                        -->
+        <!-- ===================================================================== -->
+        <section id="view-stats" class="hidden space-y-6">
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-900">반별 주일 출석 현황</h2>
+                        <p class="text-xs text-slate-500">기준 주일: <span id="stats-date-display" class="font-bold text-indigo-600"></span></p>
+                    </div>
+                    <button onclick="switchMainTab('attendance')" class="text-xs font-semibold text-indigo-600 hover:underline self-start sm:self-auto">
+                        출석체크 화면으로 이동 →
+                    </button>
+                </div>
+
+                <div id="stats-class-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                    <div class="flex items-center gap-2.5">
+                        <div class="bg-amber-100 text-amber-600 p-2 rounded-xl">
+                            <i data-lucide="cake" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <h2 class="text-lg font-bold text-slate-900">생일자 명단 (학생 및 선생님)</h2>
+                            <p class="text-xs text-slate-500">생일 축하와 심방에 활용해 주세요.</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <label class="text-xs font-semibold text-slate-600">월 선택:</label>
+                        <select id="birthday-month-select" onchange="renderBirthdayList()" class="px-3 py-1.5 text-sm font-bold border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-indigo-500 outline-none"></select>
+                    </div>
+                </div>
+
+                <div id="birthday-list-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 1: 학생 / 선생님 등록 및 수정 모달                                  -->
+    <!-- ===================================================================== -->
+    <div id="member-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl max-w-lg w-full shadow-xl border border-slate-200 overflow-hidden my-8">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100 bg-slate-50">
+                <h3 id="member-modal-title" class="text-base font-bold text-slate-900">학생 신규 등록</h3>
+                <button onclick="closeMemberModal()" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-200/50">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form id="member-form" onsubmit="saveMemberForm(event)" class="p-5 space-y-4 max-h-[80vh] overflow-y-auto">
+                <input type="hidden" id="form-member-id">
+                <input type="hidden" id="form-member-role">
+                <input type="hidden" id="form-photo-data">
+
+                <div class="flex items-center gap-4 p-3.5 bg-slate-50 rounded-2xl border border-slate-200/80">
+                    <div id="form-photo-preview" class="w-16 h-16 rounded-2xl bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold text-xl overflow-hidden border border-slate-200 shrink-0 shadow-2xs">
+                        <i data-lucide="camera" class="w-6 h-6 text-indigo-400"></i>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <div class="text-xs font-bold text-slate-800 mb-1">프로필 사진 (선택)</div>
+                        <p class="text-[11px] text-slate-500 mb-2">정사각형으로 자동 맞춤 및 용량 최적화 저장됩니다.</p>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <label class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-xl cursor-pointer transition">
+                                <i data-lucide="image-plus" class="w-3.5 h-3.5"></i>
+                                사진 선택 / 촬영
+                                <input type="file" id="form-photo-input" accept="image/*" onchange="handlePhotoFileSelect(event)" class="hidden">
+                            </label>
+                            <button type="button" id="form-photo-remove-btn" onclick="removeFormPhoto()" class="hidden inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-xl transition">
+                                <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                                삭제
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">이름 <span class="text-rose-500">*</span></label>
+                        <input type="text" id="form-name" required placeholder="홍길동" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">성별</label>
+                        <select id="form-gender" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-indigo-500 outline-none">
+                            <option value="남">남자</option>
+                            <option value="여">여자</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3" id="form-class-section">
+                    <div>
+                        <label id="form-grade-label" class="block text-xs font-bold text-slate-700 mb-1">학년 <span class="text-rose-500">*</span></label>
+                        <select id="form-grade" onchange="updateFormBanOptions()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-indigo-500 outline-none">
+                            <option value="1">중학교 1학년</option>
+                            <option value="2">중학교 2학년</option>
+                            <option value="3">중학교 3학년</option>
+                            <option value="0">전체/부서 임원 (교사 전용)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label id="form-ban-label" class="block text-xs font-bold text-slate-700 mb-1">반 <span class="text-rose-500">*</span></label>
+                        <select id="form-ban" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-indigo-500 outline-none"></select>
+                    </div>
+                </div>
+
+                <div id="form-teacher-position-wrap" class="hidden">
+                    <label class="block text-xs font-bold text-slate-700 mb-1">직분 / 역할</label>
+                    <input type="text" id="form-position" placeholder="예: 담임교사, 부장교사, 총무교사, 찬양팀" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none">
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label id="form-phone-label" class="block text-xs font-bold text-slate-700 mb-1">본인 연락처</label>
+                        <input type="tel" id="form-phone" placeholder="010-0000-0000" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+                    <div id="form-parent-phone-wrap">
+                        <label class="block text-xs font-bold text-slate-700 mb-1">보호자 연락처</label>
+                        <input type="tel" id="form-parent-phone" placeholder="010-0000-0000 (모/부)" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">생년월일</label>
+                        <input type="date" id="form-birth" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+                    <div id="form-school-wrap">
+                        <label class="block text-xs font-bold text-slate-700 mb-1">학교명</label>
+                        <input type="text" id="form-school" placeholder="예: 신내중학교" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">주소 / 거주지</label>
+                    <input type="text" id="form-address" placeholder="예: 중랑구 신내동 OO아파트" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">특이사항 / 기도제목 / 비고</label>
+                    <textarea id="form-memo" rows="2" placeholder="알레르기, 성격, 심방 기록, 등록일 등 선생님들이 참고할 내용" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none"></textarea>
+                </div>
+
+                <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+                    <button type="button" onclick="closeMemberModal()" class="px-4 py-2 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition">
+                        취소
+                    </button>
+                    <button type="submit" class="px-5 py-2 text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-xs transition">
+                        저장하기
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 2: 데이터 백업 / 선생님 간 공유 / 초기화 모달                        -->
+    <!-- ===================================================================== -->
+    <div id="backup-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full shadow-xl border border-slate-200 overflow-hidden">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100 bg-slate-50">
+                <h3 class="text-base font-bold text-slate-900">데이터 백업 및 선생님 공유</h3>
+                <button onclick="closeBackupModal()" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="p-5 space-y-4">
+                <p class="text-xs text-slate-600 leading-relaxed">
+                    모든 데이터는 현재 기기의 브라우저에 자동 저장됩니다. 다른 선생님과 명부 및 출결 기록을 공유하거나 백업하려면 아래 기능을 이용하세요.
+                </p>
+
+                <div class="space-y-2.5">
+                    <button onclick="exportJSON()" class="w-full flex items-center justify-between p-3.5 rounded-xl border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100 text-indigo-900 transition">
+                        <div class="flex items-center gap-3 text-left">
+                            <i data-lucide="download" class="w-5 h-5 text-indigo-600"></i>
+                            <div>
+                                <div class="text-sm font-bold">백업 파일 내보내기 (JSON)</div>
+                                <div class="text-xs text-indigo-700">전체 명부와 모든 주일 출결 기록 저장</div>
+                            </div>
+                        </div>
+                        <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                    </button>
+
+                    <label class="w-full flex items-center justify-between p-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 transition cursor-pointer">
+                        <div class="flex items-center gap-3 text-left">
+                            <i data-lucide="upload" class="w-5 h-5 text-emerald-600"></i>
+                            <div>
+                                <div class="text-sm font-bold">백업 파일 불러오기 (JSON)</div>
+                                <div class="text-xs text-slate-500">다른 선생님이 보낸 백업 파일 복원</div>
+                            </div>
+                        </div>
+                        <input type="file" accept=".json" onchange="importJSON(event)" class="hidden">
+                        <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                    </label>
+
+                    <button onclick="exportCSV()" class="w-full flex items-center justify-between p-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 transition">
+                        <div class="flex items-center gap-3 text-left">
+                            <i data-lucide="file-spreadsheet" class="w-5 h-5 text-emerald-600"></i>
+                            <div>
+                                <div class="text-sm font-bold">엑셀용 파일 다운로드 (CSV)</div>
+                                <div class="text-xs text-slate-500">명부 및 선택 주일 출결 현황표 출력</div>
+                            </div>
+                        </div>
+                        <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                    </button>
+
+                    <label class="w-full flex items-center justify-between p-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 transition cursor-pointer">
+                        <div class="flex items-center gap-3 text-left">
+                            <i data-lucide="file-up" class="w-5 h-5 text-sky-600"></i>
+                            <div>
+                                <div class="text-sm font-bold">엑셀(CSV) 명단 일괄 업로드</div>
+                                <div class="text-xs text-slate-500">CSV UTF-8로 저장한 엑셀 명부 한 번에 등록</div>
+                            </div>
+                        </div>
+                        <input type="file" accept=".csv" onchange="importCSV(event)" class="hidden">
+                        <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                    </label>
+                </div>
+
+                <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                    <button onclick="confirmClearAllMembers()" class="text-xs font-semibold text-slate-500 hover:text-rose-600 hover:underline">
+                        명단 전체 비우기 (초기화)
+                    </button>
+                    <button onclick="confirmResetSampleData()" class="text-xs font-semibold text-rose-600 hover:underline">
+                        만나중등부 초기 명부 복원
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 3: 확인(Confirm) 커스텀 다이얼로그 모달                           -->
+    <!-- ===================================================================== -->
+    <div id="confirm-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4" onclick="if(event.target === this) closeConfirmModal()">
+        <div class="bg-white rounded-2xl max-w-sm w-full shadow-xl border border-slate-200 p-5 space-y-4">
+            <div class="flex items-start gap-3">
+                <div class="bg-amber-100 text-amber-600 p-2 rounded-xl shrink-0">
+                    <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h4 id="confirm-title" class="text-base font-bold text-slate-900">확인</h4>
+                    <p id="confirm-message" class="text-xs text-slate-600 mt-1 leading-relaxed"></p>
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="button" onclick="closeConfirmModal()" class="px-3.5 py-2 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition">취소</button>
+                <button type="button" id="confirm-ok-btn" class="px-4 py-2 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-xl transition">확인</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 4: 학생/선생님 상세 프로필 및 출결 요약 모달                        -->
+    <!-- ===================================================================== -->
+    <div id="detail-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4 overflow-y-auto" onclick="if(event.target === this) closeDetailModal()">
+        <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden my-8">
+            <div class="relative z-0 bg-gradient-to-br from-indigo-600 to-indigo-800 px-5 pt-5 pb-14 text-white">
+                <div class="flex items-center justify-between">
+                    <span id="detail-role-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-white/20 backdrop-blur-xs">학생 프로필</span>
+                    <button onclick="closeDetailModal()" class="p-1.5 text-white/80 hover:text-white rounded-lg hover:bg-white/10 transition">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="relative z-10 px-5 pb-5 -mt-12">
+                <div class="flex items-end justify-between gap-3">
+                    <div id="detail-avatar" class="relative z-20 w-24 h-24 rounded-2xl border-4 border-white shadow-lg bg-indigo-100 text-indigo-700 flex items-center justify-center font-extrabold text-3xl overflow-hidden shrink-0"></div>
+                    <button id="detail-edit-btn" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-xl transition">
+                        <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                        정보/사진 수정
+                    </button>
+                </div>
+
+                <div class="mt-3">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <h3 id="detail-name" class="text-xl font-extrabold text-slate-900"></h3>
+                        <span id="detail-gender" class="text-xs font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600"></span>
+                        <span id="detail-bday-badge" class="hidden text-xs font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">🎂 이번 달 생일</span>
+                    </div>
+                    <p id="detail-subtitle" class="text-sm font-semibold text-indigo-600 mt-0.5"></p>
+                </div>
+
+                <div id="detail-att-summary" class="mt-4 grid grid-cols-4 gap-2 bg-slate-50 border border-slate-200/80 rounded-xl p-2.5 text-center"></div>
+
+                <dl id="detail-info-list" class="mt-4 space-y-2.5 text-xs border-t border-slate-100 pt-4"></dl>
+
+                <div class="mt-4 bg-amber-50/60 border border-amber-200/70 rounded-xl p-3">
+                    <div class="text-[11px] font-bold text-amber-800 mb-1">특이사항 / 기도제목</div>
+                    <p id="detail-memo" class="text-xs text-slate-700 leading-relaxed"></p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 5: Google 스프레드시트 실시간 연동 설정 & Apps Script 코드 모달     -->
+    <!-- ===================================================================== -->
+    <div id="sheet-sync-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4 overflow-y-auto" onclick="if(event.target === this) closeSheetSyncModal()">
+        <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-slate-200 overflow-hidden my-8">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100 bg-emerald-50/60">
+                <div class="flex items-center gap-2.5">
+                    <div class="bg-emerald-600 text-white p-1.5 rounded-lg">
+                        <i data-lucide="sheet" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-base font-bold text-slate-900">Google 스프레드시트 실시간 연동</h3>
+                        <p class="text-xs text-slate-600">여러 선생님이 스마트폰으로 동시 접속해도 명부와 출결이 자동 동기화됩니다.</p>
+                    </div>
+                </div>
+                <button onclick="closeSheetSyncModal()" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-5 space-y-5 max-h-[82vh] overflow-y-auto">
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <label class="text-xs font-bold text-slate-800">Google Apps Script 웹 앱 URL 연결</label>
+                        <span id="modal-sync-badge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">미연결 (로컬 저장 모드)</span>
+                    </div>
+                    <div class="flex flex-col sm:flex-row gap-2">
+                        <input type="url" id="sheet-webhook-url" placeholder="https://script.google.com/macros/s/.../exec" class="flex-1 px-3 py-2 text-xs sm:text-sm border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-emerald-500 outline-none">
+                        <button type="button" onclick="saveAndConnectGoogleSheet()" class="px-4 py-2 text-xs sm:text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-xs transition whitespace-nowrap">
+                            연결 및 동기화
+                        </button>
+                    </div>
+                    <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                        <div class="flex items-center gap-2">
+                            <button type="button" onclick="pushAllToGoogleSheet()" id="push-sheet-btn" class="hidden inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-lg transition">
+                                <i data-lucide="cloud-upload" class="w-3.5 h-3.5"></i>
+                                현재 앱 데이터를 시트로 덮어쓰기 업로드
+                            </button>
+                            <button type="button" onclick="disconnectGoogleSheet()" id="disconnect-sheet-btn" class="hidden text-xs font-semibold text-rose-600 hover:underline px-2 py-1">
+                                연결 해제
+                            </button>
+                        </div>
+                        <span id="last-synced-label" class="text-[11px] text-slate-400"></span>
+                    </div>
+                </div>
+
+                <div class="space-y-2.5">
+                    <h4 class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                        <span class="w-5 h-5 rounded-full bg-emerald-100 text-emerald-700 inline-flex items-center justify-center text-[11px]">?</span>
+                        도메인 없이 구글 시트만으로 앱+DB 모두 공유하는 방법 (3분 완성)
+                    </h4>
+                    <ol class="text-xs text-slate-600 space-y-1.5 list-decimal list-inside bg-white border border-slate-200 rounded-xl p-3.5 leading-relaxed">
+                        <li>구글 드라이브에서 <strong>새 Google 스프레드시트</strong>를 하나 만듭니다. (예: <code>만나중등부_출결관리</code>)</li>
+                        <li>시트 상단 메뉴에서 <strong>[확장 프로그램] → [Apps Script]</strong>를 클릭합니다.</li>
+                        <li><code>Code.gs</code>의 기존 코드를 모두 지우고 아래 <strong>[Apps Script 코드 복사]</strong> 버튼을 눌러 붙여넣습니다.</li>
+                        <li>Apps Script 왼쪽 상단 <strong>[+] → [HTML]</strong>을 클릭해 파일 이름을 <code>index</code>로 만들고, 이 앱의 전체 HTML 코드를 붙여넣은 뒤 저장(Ctrl+S)합니다.</li>
+                        <li>우측 상단 <strong>[배포] → [새 배포]</strong> → 유형 <strong>[웹 앱]</strong> → 액세스 권한 <strong>[모든 사용자(Anyone)]</strong>로 배포 후 생성된 <strong>웹 앱 URL</strong>을 선생님들께 공유하면 별도 도메인 없이 바로 접속됩니다!</li>
+                    </ol>
+                </div>
+
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-slate-700">Google Apps Script 서버 코드 (Code.gs - 단독 호스팅 포함)</span>
+                        <button type="button" onclick="copyAppsScriptCode()" class="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition">
+                            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                            Apps Script 코드 복사
+                        </button>
+                    </div>
+                    <textarea id="apps-script-code-box" readonly rows="10" class="w-full p-3 text-[11px] font-mono bg-slate-900 text-emerald-300 rounded-xl border border-slate-700 focus:outline-none leading-relaxed"></textarea>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 토스트 알림 컨테이너 -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- ===================================================================== -->
+    <!-- JAVASCRIPT APPLICATION LOGIC                                          -->
+    <!-- ===================================================================== -->
+    <script>
+        const GRADE_CONFIG = {
+            1: { label: '1학년', bans: [1, 2, 3, 4] },
+            2: { label: '2학년', bans: [1, 2, 3, 4] },
+            3: { label: '3학년', bans: [1, 2, 3] }
+        };
+
+        const ATTENDANCE_STATUS = {
+            present: { label: '출석', bg: 'bg-emerald-600 text-white border-emerald-600', inactive: 'bg-white text-slate-600 border-slate-200 hover:bg-emerald-50 hover:text-emerald-700', badge: 'bg-emerald-100 text-emerald-800' },
+            late:    { label: '지각', bg: 'bg-amber-500 text-white border-amber-500',   inactive: 'bg-white text-slate-600 border-slate-200 hover:bg-amber-50 hover:text-amber-700',     badge: 'bg-amber-100 text-amber-800' },
+            absent:  { label: '결석', bg: 'bg-rose-600 text-white border-rose-600',     inactive: 'bg-white text-slate-600 border-slate-200 hover:bg-rose-50 hover:text-rose-700',       badge: 'bg-rose-100 text-rose-800' },
+            online:  { label: '온라인/기타', bg: 'bg-sky-600 text-white border-sky-600', inactive: 'bg-white text-slate-600 border-slate-200 hover:bg-sky-50 hover:text-sky-700',         badge: 'bg-sky-100 text-sky-800' }
+        };
+
+        const STORAGE_KEY = 'manna_middle_dept_2026_v1';
+        const SHEET_URL_KEY = 'church_middle_dept_sheet_url_v1';
+
+        const GOOGLE_APPS_SCRIPT_TEMPLATE = [
+            "function doGet(e) {",
+            "  if (e && e.parameter && e.parameter.action) {",
+            "    return handleRequest(e);",
+            "  }",
+            "  return HtmlService.createHtmlOutputFromFile('index')",
+            "    .setTitle('만나중등부 출결·명부 관리 시스템')",
+            "    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)",
+            "    .addMetaTag('viewport', 'width=device-width, initial-scale=1.0');",
+            "}",
+            "",
+            "function doPost(e) {",
+            "  return handleRequest(e);",
+            "}",
+            "",
+            "function clientApi(payload) {",
+            "  return processAction(payload.action, payload);",
+            "}",
+            "",
+            "function handleRequest(e) {",
+            "  var action = (e && e.parameter && e.parameter.action) ? e.parameter.action : 'getAll';",
+            "  var payload = null;",
+            "  if (e && e.postData && e.postData.contents) {",
+            "    payload = JSON.parse(e.postData.contents);",
+            "    if (payload.action) action = payload.action;",
+            "  }",
+            "  return jsonResponse(processAction(action, payload));",
+            "}",
+            "",
+            "function processAction(action, payload) {",
+            "  var lock = LockService.getScriptLock();",
+            "  lock.tryLock(10000);",
+            "  try {",
+            "    var ss = SpreadsheetApp.getActiveSpreadsheet();",
+            "    var membersSheet = getOrCreateSheet(ss, 'Members', [",
+            "      'id','role','name','gender','grade','ban','position','phone','parentPhone','birth','school','address','memo','photo'",
+            "    ]);",
+            "    var attSheet = getOrCreateSheet(ss, 'Attendance', [",
+            "      'key','date','memberId','status','note','updatedAt'",
+            "    ]);",
+            "    if (action === 'getAll') {",
+            "      return { ok: true, members: readMembers(membersSheet), attendance: readAttendance(attSheet) };",
+            "    }",
+            "    if (action === 'syncAll' && payload) {",
+            "      writeAllMembers(membersSheet, payload.members || []);",
+            "      writeAllAttendance(attSheet, payload.attendance || {});",
+            "      return { ok: true };",
+            "    }",
+            "    if (action === 'upsertMember' && payload && payload.member) {",
+            "      upsertMemberRow(membersSheet, payload.member);",
+            "      return { ok: true };",
+            "    }",
+            "    if (action === 'deleteMember' && payload && payload.memberId) {",
+            "      deleteMemberRow(membersSheet, attSheet, payload.memberId);",
+            "      return { ok: true };",
+            "    }",
+            "    if (action === 'saveAttendance' && payload) {",
+            "      upsertAttendanceRows(attSheet, payload.date, payload.records || {});",
+            "      return { ok: true };",
+            "    }",
+            "    return { ok: false, error: 'Unknown action' };",
+            "  } catch (err) {",
+            "    return { ok: false, error: err.toString() };",
+            "  } finally {",
+            "    lock.releaseLock();",
+            "  }",
+            "}",
+            "",
+            "function getOrCreateSheet(ss, name, headers) {",
+            "  var sheet = ss.getSheetByName(name);",
+            "  if (!sheet) {",
+            "    sheet = ss.insertSheet(name);",
+            "    sheet.appendRow(headers);",
+            "    sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold').setBackground('#eef2ff');",
+            "    sheet.setFrozenRows(1);",
+            "  }",
+            "  return sheet;",
+            "}",
+            "",
+            "function readMembers(sheet) {",
+            "  var rows = sheet.getDataRange().getValues();",
+            "  if (rows.length <= 1) return [];",
+            "  var headers = rows[0];",
+            "  var list = [];",
+            "  for (var i = 1; i < rows.length; i++) {",
+            "    if (!rows[i][0]) continue;",
+            "    var obj = {};",
+            "    for (var j = 0; j < headers.length; j++) {",
+            "      var k = headers[j];",
+            "      var val = rows[i][j];",
+            "      if (k === 'grade' || k === 'ban') obj[k] = Number(val) || 0;",
+            "      else obj[k] = val !== null && val !== undefined ? String(val) : '';",
+            "    }",
+            "    list.push(obj);",
+            "  }",
+            "  return list;",
+            "}",
+            "",
+            "function writeAllMembers(sheet, members) {",
+            "  var headers = ['id','role','name','gender','grade','ban','position','phone','parentPhone','birth','school','address','memo','photo'];",
+            "  sheet.clearContents();",
+            "  sheet.appendRow(headers);",
+            "  if (members.length === 0) return;",
+            "  var rows = members.map(function(m) {",
+            "    return headers.map(function(h) { return m[h] !== undefined ? m[h] : ''; });",
+            "  });",
+            "  sheet.getRange(2, 1, rows.length, headers.length).setValues(rows);",
+            "}",
+            "",
+            "function upsertMemberRow(sheet, m) {",
+            "  var headers = ['id','role','name','gender','grade','ban','position','phone','parentPhone','birth','school','address','memo','photo'];",
+            "  var rowData = headers.map(function(h) { return m[h] !== undefined ? m[h] : ''; });",
+            "  var data = sheet.getDataRange().getValues();",
+            "  for (var i = 1; i < data.length; i++) {",
+            "    if (String(data[i][0]) === String(m.id)) {",
+            "      sheet.getRange(i + 1, 1, 1, headers.length).setValues([rowData]);",
+            "      return;",
+            "    }",
+            "  }",
+            "  sheet.appendRow(rowData);",
+            "}",
+            "",
+            "function deleteMemberRow(membersSheet, attSheet, memberId) {",
+            "  var mData = membersSheet.getDataRange().getValues();",
+            "  for (var i = mData.length - 1; i >= 1; i--) {",
+            "    if (String(mData[i][0]) === String(memberId)) membersSheet.deleteRow(i + 1);",
+            "  }",
+            "  var aData = attSheet.getDataRange().getValues();",
+            "  for (var j = aData.length - 1; j >= 1; j--) {",
+            "    if (String(aData[j][2]) === String(memberId)) attSheet.deleteRow(j + 1);",
+            "  }",
+            "}",
+            "",
+            "function readAttendance(sheet) {",
+            "  var rows = sheet.getDataRange().getValues();",
+            "  var map = {};",
+            "  for (var i = 1; i < rows.length; i++) {",
+            "    var dateKey = String(rows[i][1] || '');",
+            "    var memberId = String(rows[i][2] || '');",
+            "    var status = String(rows[i][3] || '');",
+            "    var note = String(rows[i][4] || '');",
+            "    if (!dateKey || !memberId || !status) continue;",
+            "    if (!map[dateKey]) map[dateKey] = {};",
+            "    map[dateKey][memberId] = { status: status, note: note };",
+            "  }",
+            "  return map;",
+            "}",
+            "",
+            "function writeAllAttendance(sheet, attMap) {",
+            "  var headers = ['key','date','memberId','status','note','updatedAt'];",
+            "  sheet.clearContents();",
+            "  sheet.appendRow(headers);",
+            "  var rows = [];",
+            "  var now = new Date().toISOString();",
+            "  Object.keys(attMap).forEach(function(dateKey) {",
+            "    var dayObj = attMap[dateKey] || {};",
+            "    Object.keys(dayObj).forEach(function(memberId) {",
+            "      var rec = dayObj[memberId];",
+            "      if (rec && rec.status) {",
+            "        rows.push([dateKey + '_' + memberId, dateKey, memberId, rec.status, rec.note || '', now]);",
+            "      }",
+            "    });",
+            "  });",
+            "  if (rows.length > 0) {",
+            "    sheet.getRange(2, 1, rows.length, headers.length).setValues(rows);",
+            "  }",
+            "}",
+            "",
+            "function upsertAttendanceRows(sheet, dateKey, records) {",
+            "  var data = sheet.getDataRange().getValues();",
+            "  var rowIndexMap = {};",
+            "  for (var i = 1; i < data.length; i++) {",
+            "    rowIndexMap[String(data[i][0])] = i + 1;",
+            "  }",
+            "  var now = new Date().toISOString();",
+            "  Object.keys(records).forEach(function(memberId) {",
+            "    var rec = records[memberId];",
+            "    var compositeKey = dateKey + '_' + memberId;",
+            "    var existingRow = rowIndexMap[compositeKey];",
+            "    if (!rec || !rec.status) {",
+            "      if (existingRow) sheet.getRange(existingRow, 1, 1, 6).clearContent();",
+            "    } else if (existingRow) {",
+            "      sheet.getRange(existingRow, 1, 1, 6).setValues([[compositeKey, dateKey, memberId, rec.status, rec.note || '', now]]);",
+            "    } else {",
+            "      sheet.appendRow([compositeKey, dateKey, memberId, rec.status, rec.note || '', now]);",
+            "    }",
+            "  });",
+            "}",
+            "",
+            "function jsonResponse(obj) {",
+            "  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);",
+            "}"
+        ].join("\n");
+
+        function checkHostedInAppsScript() {
+            try {
+                return Boolean(window.google && window.google.script && window.google.script.run);
+            } catch (e) {
+                return false;
+            }
+        }
+        const isHostedInAppsScript = checkHostedInAppsScript();
+
+        let appState = {
+            members: [],
+            attendance: {},
+            selectedDate: '',
+            attTarget: 'student',
+            attGrade: 'all',
+            attBan: 'all',
+            sheetUrl: localStorage.getItem(SHEET_URL_KEY) || '',
+            isSyncing: false,
+            lastSyncedAt: ''
+        };
+
+        let confirmCallback = null;
+
+        function createInitialSampleData() {
+            const teachers = [
+                { id: 't-01', role: 'teacher', name: '김동현', gender: '남', grade: 0, ban: 0, position: '부장', phone: '010-8994-1102', parentPhone: '', birth: '', school: '', address: '', memo: '2026 만나중등부 부장' },
+                { id: 't-02', role: 'teacher', name: '김민수', gender: '남', grade: 0, ban: 0, position: '부감', phone: '010-8995-9164', parentPhone: '', birth: '', school: '', address: '', memo: '2026 만나중등부 부감' },
+                { id: 't-03', role: 'teacher', name: '윤진숙', gender: '여', grade: 0, ban: 0, position: '총무', phone: '010-8455-5120', parentPhone: '', birth: '', school: '', address: '', memo: '2026 만나중등부 총무' },
+                { id: 't-04', role: 'teacher', name: '진세미', gender: '여', grade: 0, ban: 0, position: '서기', phone: '010-2523-7470', parentPhone: '', birth: '', school: '', address: '', memo: '2026 만나중등부 서기' },
+                { id: 't-05', role: 'teacher', name: '최원호', gender: '남', grade: 0, ban: 0, position: '회계', phone: '010-9657-3228', parentPhone: '', birth: '', school: '', address: '', memo: '2026 만나중등부 회계' },
+                { id: 't-11', role: 'teacher', name: '박소연', gender: '여', grade: 1, ban: 1, position: '1학년 1반 담임', phone: '010-4161-9970', parentPhone: '', birth: '', school: '', address: '', memo: '중1-1반 담임' },
+                { id: 't-12', role: 'teacher', name: '진형민', gender: '남', grade: 1, ban: 2, position: '1학년 2반 담임', phone: '010-5321-0117', parentPhone: '', birth: '', school: '', address: '', memo: '중1-2반 담임' },
+                { id: 't-13', role: 'teacher', name: '이정아', gender: '여', grade: 1, ban: 3, position: '1학년 3반 담임', phone: '010-3351-2085', parentPhone: '', birth: '', school: '', address: '', memo: '중1-3반 담임' },
+                { id: 't-14', role: 'teacher', name: '이선우', gender: '남', grade: 1, ban: 4, position: '1학년 4반 담임', phone: '010-5133-3489', parentPhone: '', birth: '', school: '', address: '', memo: '중1-4반 담임' },
+                { id: 't-21', role: 'teacher', name: '최지원', gender: '여', grade: 2, ban: 1, position: '2학년 1반 담임', phone: '010-2225-6806', parentPhone: '', birth: '', school: '', address: '', memo: '중2-1반 담임' },
+                { id: 't-22', role: 'teacher', name: '김동현', gender: '남', grade: 2, ban: 2, position: '2학년 2반 담임', phone: '010-8994-1102', parentPhone: '', birth: '', school: '', address: '', memo: '중2-2반 담임 (부장 겸임)' },
+                { id: 't-23', role: 'teacher', name: '최윤서', gender: '여', grade: 2, ban: 3, position: '2학년 3반 담임', phone: '010-5191-5947', parentPhone: '', birth: '', school: '', address: '', memo: '중2-3반 담임' },
+                { id: 't-24', role: 'teacher', name: '이강은', gender: '남', grade: 2, ban: 4, position: '2학년 4반 담임', phone: '010-4996-8455', parentPhone: '', birth: '', school: '', address: '', memo: '중2-4반 담임' },
+                { id: 't-31', role: 'teacher', name: '김민수', gender: '남', grade: 3, ban: 1, position: '3학년 1반 담임', phone: '010-8995-9164', parentPhone: '', birth: '', school: '', address: '', memo: '중3-1반 담임 (부감 겸임)' },
+                { id: 't-32', role: 'teacher', name: '김인실', gender: '여', grade: 3, ban: 2, position: '3학년 2반 담임', phone: '010-6323-9825', parentPhone: '', birth: '', school: '', address: '', memo: '중3-2반 담임' },
+                { id: 't-33', role: 'teacher', name: '김현미', gender: '여', grade: 3, ban: 3, position: '3학년 3반 담임', phone: '010-6508-7992', parentPhone: '', birth: '', school: '', address: '', memo: '중3-3반 담임' }
+            ];
+
+            const students = [
+                { id: 's-1101', role: 'student', name: '강현서', gender: '여', grade: 1, ban: 1, phone: '', parentPhone: '', birth: '2013-02-23', school: '', address: '', memo: '' },
+                { id: 's-1102', role: 'student', name: '김예은', gender: '여', grade: 1, ban: 1, phone: '010-7932-6915', parentPhone: '010-5641-6915 (모)', birth: '2013-03-31', school: '', address: '', memo: '' },
+                { id: 's-1103', role: 'student', name: '이정빈', gender: '여', grade: 1, ban: 1, phone: '', parentPhone: '010-5411-8854 (모)', birth: '2013-07-02', school: '', address: '', memo: '' },
+                { id: 's-1104', role: 'student', name: '박나은', gender: '여', grade: 1, ban: 1, phone: '010-8837-5135', parentPhone: '010-8840-5134 (모)', birth: '2013-07-23', school: '', address: '', memo: '' },
+                { id: 's-1105', role: 'student', name: '곽서현', gender: '여', grade: 1, ban: 1, phone: '', parentPhone: '010-9162-9758 (모)', birth: '2013-09-25', school: '', address: '', memo: '' },
+                { id: 's-1106', role: 'student', name: '주서연', gender: '여', grade: 1, ban: 1, phone: '010-8114-5802', parentPhone: '010-3357-5802 (모)', birth: '2013-09-26', school: '', address: '', memo: '' },
+                { id: 's-1107', role: 'student', name: '강소이', gender: '여', grade: 1, ban: 1, phone: '010-2009-3965', parentPhone: '', birth: '2013-11-11', school: '', address: '', memo: '' },
+                { id: 's-1108', role: 'student', name: '장서하', gender: '여', grade: 1, ban: 1, phone: '010-5317-9586', parentPhone: '010-5317-9586 (부)', birth: '2013-11-13', school: '', address: '', memo: '' },
+
+                { id: 's-1201', role: 'student', name: '김태율', gender: '남', grade: 1, ban: 2, phone: '', parentPhone: '', birth: '2013-03-04', school: '', address: '', memo: '' },
+                { id: 's-1202', role: 'student', name: '박율', gender: '남', grade: 1, ban: 2, phone: '010-2854-7168', parentPhone: '010-3938-7168 (부)', birth: '2013-04-28', school: '', address: '', memo: '' },
+                { id: 's-1203', role: 'student', name: '박태환', gender: '남', grade: 1, ban: 2, phone: '010-2723-1895', parentPhone: '', birth: '2013-06-11', school: '', address: '', memo: '' },
+                { id: 's-1204', role: 'student', name: '이예준', gender: '남', grade: 1, ban: 2, phone: '010-4821-7243', parentPhone: '010-3228-7243 (모)', birth: '2013-06-16', school: '', address: '', memo: '' },
+                { id: 's-1205', role: 'student', name: '이정후', gender: '남', grade: 1, ban: 2, phone: '', parentPhone: '010-5411-8854 (모)', birth: '2013-07-02', school: '', address: '', memo: '' },
+                { id: 's-1206', role: 'student', name: '임선우', gender: '남', grade: 1, ban: 2, phone: '010-8102-8801', parentPhone: '010-5057-7745 (부)', birth: '2013-08-29', school: '', address: '', memo: '' },
+                { id: 's-1207', role: 'student', name: '고하준', gender: '남', grade: 1, ban: 2, phone: '010-9682-6241', parentPhone: '010-8730-6241 (모)', birth: '2013-09-25', school: '', address: '', memo: '' },
+                { id: 's-1208', role: 'student', name: '문석현', gender: '남', grade: 1, ban: 2, phone: '', parentPhone: '010-9148-3411 (모)', birth: '2013-09-27', school: '', address: '', memo: '' },
+
+                { id: 's-1301', role: 'student', name: '김은서', gender: '여', grade: 1, ban: 3, phone: '010-2960-8527', parentPhone: '010-6323-9825 (모)', birth: '2013-01-13', school: '', address: '', memo: '' },
+                { id: 's-1302', role: 'student', name: '김지유', gender: '여', grade: 1, ban: 3, phone: '010-5641-6915', parentPhone: '010-5641-6915 (모)', birth: '2013-03-31', school: '', address: '', memo: '' },
+                { id: 's-1303', role: 'student', name: '장서현', gender: '여', grade: 1, ban: 3, phone: '', parentPhone: '010-5052-5582 (부)', birth: '2013-04-28', school: '', address: '', memo: '' },
+                { id: 's-1304', role: 'student', name: '백나연', gender: '여', grade: 1, ban: 3, phone: '', parentPhone: '010-2954-1991 (모)', birth: '2013-05-03', school: '', address: '', memo: '' },
+                { id: 's-1305', role: 'student', name: '김도연', gender: '여', grade: 1, ban: 3, phone: '010-7932-6915', parentPhone: '010-5641-6915 (모)', birth: '2013-08-19', school: '', address: '', memo: '' },
+                { id: 's-1306', role: 'student', name: '곽연서', gender: '여', grade: 1, ban: 3, phone: '', parentPhone: '', birth: '2013-09-10', school: '', address: '', memo: '' },
+                { id: 's-1307', role: 'student', name: '김루아', gender: '여', grade: 1, ban: 3, phone: '', parentPhone: '', birth: '2013-11-28', school: '', address: '', memo: '' },
+
+                { id: 's-1401', role: 'student', name: '김리한', gender: '남', grade: 1, ban: 4, phone: '', parentPhone: '010-2211-1187 (부)', birth: '2013-02-26', school: '', address: '', memo: '' },
+                { id: 's-1402', role: 'student', name: '오연우', gender: '남', grade: 1, ban: 4, phone: '', parentPhone: '010-3746-3228 (모)', birth: '2013-03-19', school: '', address: '', memo: '' },
+                { id: 's-1403', role: 'student', name: '김연우', gender: '남', grade: 1, ban: 4, phone: '', parentPhone: '010-8995-9164 (부)', birth: '2013-04-28', school: '', address: '', memo: '' },
+                { id: 's-1404', role: 'student', name: '김민준', gender: '남', grade: 1, ban: 4, phone: '', parentPhone: '010-3351-2085 (모)', birth: '2013-07-02', school: '', address: '', memo: '' },
+                { id: 's-1405', role: 'student', name: '장윤후', gender: '남', grade: 1, ban: 4, phone: '010-5693-3365', parentPhone: '010-2411-3365 (부)', birth: '2013-11-13', school: '', address: '', memo: '' },
+                { id: 's-1406', role: 'student', name: '임하준', gender: '남', grade: 1, ban: 4, phone: '010-7932-6915', parentPhone: '010-5641-6915 (모)', birth: '2013-12-23', school: '', address: '', memo: '' },
+                { id: 's-1407', role: 'student', name: '이정후', gender: '남', grade: 1, ban: 4, phone: '', parentPhone: '', birth: '', school: '', address: '', memo: '' },
+
+                { id: 's-2101', role: 'student', name: '오지민', gender: '여', grade: 2, ban: 1, phone: '010-2723-1895', parentPhone: '010-6295-7470 (모)', birth: '2012-03-19', school: '', address: '', memo: '' },
+                { id: 's-2102', role: 'student', name: '김지우', gender: '여', grade: 2, ban: 1, phone: '010-9682-6241', parentPhone: '010-8730-6241 (모)', birth: '2012-06-16', school: '', address: '', memo: '' },
+                { id: 's-2103', role: 'student', name: '김윤서', gender: '여', grade: 2, ban: 1, phone: '010-5693-3365', parentPhone: '010-2411-3365 (부)', birth: '2012-08-29', school: '', address: '', memo: '' },
+                { id: 's-2104', role: 'student', name: '장예진', gender: '여', grade: 2, ban: 1, phone: '010-4821-7243', parentPhone: '010-3228-7243 (모)', birth: '2012-10-18', school: '', address: '', memo: '' },
+                { id: 's-2105', role: 'student', name: '최수아', gender: '여', grade: 2, ban: 1, phone: '010-8102-8801', parentPhone: '010-5057-7745 (부)', birth: '2012-11-28', school: '', address: '', memo: '' },
+                { id: 's-2106', role: 'student', name: '정채원', gender: '여', grade: 2, ban: 1, phone: '010-7932-6915', parentPhone: '010-5641-6915 (모)', birth: '2012-12-23', school: '', address: '', memo: '' },
+
+                { id: 's-2201', role: 'student', name: '박준서', gender: '남', grade: 2, ban: 2, phone: '', parentPhone: '010-2211-1187 (부)', birth: '2012-02-26', school: '', address: '', memo: '' },
+                { id: 's-2202', role: 'student', name: '이도현', gender: '남', grade: 2, ban: 2, phone: '', parentPhone: '010-3746-3228 (모)', birth: '2012-03-19', school: '', address: '', memo: '' },
+                { id: 's-2203', role: 'student', name: '김민재', gender: '남', grade: 2, ban: 2, phone: '', parentPhone: '010-8995-9164 (부)', birth: '2012-04-28', school: '', address: '', memo: '' },
+                { id: 's-2204', role: 'student', name: '최시우', gender: '남', grade: 2, ban: 2, phone: '', parentPhone: '010-3351-2085 (모)', birth: '2012-07-02', school: '', address: '', memo: '' },
+                { id: 's-2205', role: 'student', name: '강현우', gender: '남', grade: 2, ban: 2, phone: '010-5693-3365', parentPhone: '010-2411-3365 (부)', birth: '2012-11-13', school: '', address: '', memo: '' },
+                { id: 's-2206', role: 'student', name: '윤지호', gender: '남', grade: 2, ban: 2, phone: '010-7932-6915', parentPhone: '010-5641-6915 (모)', birth: '2012-12-23', school: '', address: '', memo: '' },
+
+                { id: 's-2301', role: 'student', name: '송하은', gender: '여', grade: 2, ban: 3, phone: '010-2960-8527', parentPhone: '010-6323-9825 (모)', birth: '2012-01-13', school: '', address: '', memo: '' },
+                { id: 's-2302', role: 'student', name: '한서윤', gender: '여', grade: 2, ban: 3, phone: '010-5641-6915', parentPhone: '010-5641-6915 (모)', birth: '2012-03-31', school: '', address: '', memo: '' },
+                { id: 's-2303', role: 'student', name: '조민서', gender: '여', grade: 2, ban: 3, phone: '', parentPhone: '010-5052-5582 (부)', birth: '2012-04-28', school: '', address: '', memo: '' },
+                { id: 's-2304', role: 'student', name: '임지아', gender: '여', grade: 2, ban: 3, phone: '', parentPhone: '010-2954-1991 (모)', birth: '2012-05-03', school: '', address: '', memo: '' },
+                { id: 's-2305', role: 'student', name: '배수빈', gender: '여', grade: 2, ban: 3, phone: '010-7932-6915', parentPhone: '010-5641-6915 (모)', birth: '2012-08-19', school: '', address: '', memo: '' },
+
+                { id: 's-2401', role: 'student', name: '정우진', gender: '남', grade: 2, ban: 4, phone: '', parentPhone: '', birth: '2012-03-04', school: '', address: '', memo: '' },
+                { id: 's-2402', role: 'student', name: '김주원', gender: '남', grade: 2, ban: 4, phone: '010-2854-7168', parentPhone: '010-3938-7168 (부)', birth: '2012-04-28', school: '', address: '', memo: '' },
+                { id: 's-2403', role: 'student', name: '신예성', gender: '남', grade: 2, ban: 4, phone: '010-2723-1895', parentPhone: '', birth: '2012-06-11', school: '', address: '', memo: '' },
+                { id: 's-2404', role: 'student', name: '황건우', gender: '남', grade: 2, ban: 4, phone: '010-4821-7243', parentPhone: '010-3228-7243 (모)', birth: '2012-06-16', school: '', address: '', memo: '' },
+                { id: 's-2405', role: 'student', name: '오준혁', gender: '남', grade: 2, ban: 4, phone: '', parentPhone: '010-5411-8854 (모)', birth: '2012-07-02', school: '', address: '', memo: '' },
+
+                { id: 's-3101', role: 'student', name: '박건우', gender: '남', grade: 3, ban: 1, phone: '', parentPhone: '010-2211-1187 (부)', birth: '2011-02-26', school: '', address: '', memo: '' },
+                { id: 's-3102', role: 'student', name: '김성민', gender: '남', grade: 3, ban: 1, phone: '', parentPhone: '010-3746-3228 (모)', birth: '2011-03-19', school: '', address: '', memo: '' },
+                { id: 's-3103', role: 'student', name: '이준영', gender: '남', grade: 3, ban: 1, phone: '', parentPhone: '010-8995-9164 (부)', birth: '2011-04-28', school: '', address: '', memo: '' },
+                { id: 's-3104', role: 'student', name: '최현준', gender: '남', grade: 3, ban: 1, phone: '', parentPhone: '010-3351-2085 (모)', birth: '2011-07-02', school: '', address: '', memo: '' },
+                { id: 's-3105', role: 'student', name: '정민규', gender: '남', grade: 3, ban: 1, phone: '010-5693-3365', parentPhone: '010-2411-3365 (부)', birth: '2011-11-13', school: '', address: '', memo: '' },
+
+                { id: 's-3201', role: 'student', name: '김서연', gender: '여', grade: 3, ban: 2, phone: '010-2960-8527', parentPhone: '010-6323-9825 (모)', birth: '2011-01-13', school: '', address: '', memo: '' },
+                { id: 's-3202', role: 'student', name: '박지민', gender: '여', grade: 3, ban: 2, phone: '010-5641-6915', parentPhone: '010-5641-6915 (모)', birth: '2011-03-31', school: '', address: '', memo: '' },
+                { id: 's-3203', role: 'student', name: '이하은', gender: '여', grade: 3, ban: 2, phone: '', parentPhone: '010-5052-5582 (부)', birth: '2011-04-28', school: '', address: '', memo: '' },
+                { id: 's-3204', role: 'student', name: '최유진', gender: '여', grade: 3, ban: 2, phone: '', parentPhone: '010-2954-1991 (모)', birth: '2011-05-03', school: '', address: '', memo: '' },
+                { id: 's-3205', role: 'student', name: '강다은', gender: '여', grade: 3, ban: 2, phone: '010-7932-6915', parentPhone: '010-5641-6915 (모)', birth: '2011-08-19', school: '', address: '', memo: '' },
+
+                { id: 's-3301', role: 'student', name: '윤채영', gender: '여', grade: 3, ban: 3, phone: '010-2723-1895', parentPhone: '010-6295-7470 (모)', birth: '2011-03-19', school: '', address: '', memo: '' },
+                { id: 's-3302', role: 'student', name: '송지현', gender: '여', grade: 3, ban: 3, phone: '010-9682-6241', parentPhone: '010-8730-6241 (모)', birth: '2011-06-16', school: '', address: '', memo: '' },
+                { id: 's-3303', role: 'student', name: '조수빈', gender: '여', grade: 3, ban: 3, phone: '010-5693-3365', parentPhone: '010-2411-3365 (부)', birth: '2011-08-29', school: '', address: '', memo: '' },
+                { id: 's-3304', role: 'student', name: '한소희', gender: '여', grade: 3, ban: 3, phone: '010-4821-7243', parentPhone: '010-3228-7243 (모)', birth: '2011-10-18', school: '', address: '', memo: '' },
+                { id: 's-3305', role: 'student', name: '임예린', gender: '여', grade: 3, ban: 3, phone: '010-8102-8801', parentPhone: '010-5057-7745 (부)', birth: '2011-11-28', school: '', address: '', memo: '' }
+            ];
+
+            return [...teachers, ...students];
+        }
+
+        function createInitialAttendanceRecords(members) {
+            const sundays = ['2026-01-04', '2026-01-11', '2026-01-18'];
+            const records = {};
+            sundays.forEach(d => { records[d] = {}; });
+
+            const janPresentIds = {
+                '2026-01-04': ['t-01','t-02','t-03','t-04','t-05','t-11','t-12','t-13','t-14','t-21','t-23','t-24','t-32','t-33','s-1102','s-1103','s-1104','s-1106','s-1108','s-1202','s-1204','s-1205','s-1206','s-1207','s-1301','s-1302','s-1303','s-1305','s-1401','s-1402','s-1403','s-1404','s-1405','s-2101','s-2102','s-2104','s-2201','s-2203','s-2204','s-2301','s-2302','s-2402','s-2403','s-3101','s-3103','s-3201','s-3202','s-3301','s-3302'],
+                '2026-01-11': ['t-01','t-02','t-03','t-04','t-05','t-11','t-12','t-13','t-14','t-21','t-23','t-24','t-32','t-33','s-1101','s-1102','s-1104','s-1105','s-1106','s-1202','s-1203','s-1204','s-1206','s-1208','s-1301','s-1302','s-1304','s-1305','s-1401','s-1402','s-1403','s-1405','s-1406','s-2101','s-2103','s-2105','s-2201','s-2202','s-2205','s-2301','s-2303','s-2402','s-2404','s-3102','s-3103','s-3201','s-3203','s-3301','s-3304'],
+                '2026-01-18': ['t-01','t-02','t-03','t-04','t-05','t-11','t-12','t-13','t-14','t-21','t-23','t-24','t-32','t-33','s-1102','s-1103','s-1104','s-1106','s-1107','s-1202','s-1204','s-1205','s-1206','s-1207','s-1301','s-1302','s-1303','s-1306','s-1401','s-1402','s-1403','s-1404','s-1405','s-2101','s-2102','s-2104','s-2106','s-2201','s-2203','s-2206','s-2302','s-2304','s-2402','s-2405','s-3101','s-3104','s-3202','s-3204','s-3302','s-3305']
+            };
+
+            sundays.forEach(dateKey => {
+                const presentSet = new Set(janPresentIds[dateKey] || []);
+                members.forEach(m => {
+                    records[dateKey][m.id] = {
+                        status: presentSet.has(m.id) ? 'present' : 'absent',
+                        note: ''
+                    };
+                });
+            });
+
+            return records;
+        }
+
+        function getMostRecentSunday(baseDate = new Date()) {
+            const d = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate());
+            const day = d.getDay();
+            d.setDate(d.getDate() - day);
+            return formatDateISO(d);
+        }
+
+        function formatDateISO(dateObj) {
+            const y = dateObj.getFullYear();
+            const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+            const d = String(dateObj.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        function parseDateISO(isoStr) {
+            const [y, m, d] = isoStr.split('-').map(Number);
+            return new Date(y, m - 1, d);
+        }
+
+        function loadState() {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            const defaultSunday = getMostRecentSunday();
+
+            if (raw) {
+                try {
+                    const parsed = JSON.parse(raw);
+                    appState.members = Array.isArray(parsed.members) ? parsed.members : createInitialSampleData();
+                    appState.attendance = parsed.attendance || {};
+                    appState.selectedDate = parsed.selectedDate || defaultSunday;
+                } catch (e) {
+                    appState.members = createInitialSampleData();
+                    appState.attendance = createInitialAttendanceRecords(appState.members);
+                    appState.selectedDate = defaultSunday;
+                }
+            } else {
+                appState.members = createInitialSampleData();
+                appState.attendance = createInitialAttendanceRecords(appState.members);
+                appState.selectedDate = defaultSunday;
+                saveState();
+            }
+        }
+
+        function saveState() {
+            const payload = {
+                members: appState.members,
+                attendance: appState.attendance,
+                selectedDate: appState.selectedDate
+            };
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+            } catch (e) {
+                showToast('저장 공간이 부족합니다. 데이터 백업(JSON) 후 불필요한 사진을 정리해 주세요.', 'error');
+            }
+        }
+
+        function isSheetConnected() {
+            return isHostedInAppsScript || Boolean(appState.sheetUrl);
+        }
+
+        function runAppsScriptServer(payload) {
+            return new Promise((resolve, reject) => {
+                window.google.script.run
+                    .withSuccessHandler(res => resolve(res))
+                    .withFailureHandler(err => reject(err))
+                    .clientApi(payload);
+            });
+        }
+
+        function updateSyncStatusUI(stateType = 'idle', customText = '') {
+            const dot = document.getElementById('sync-status-dot');
+            const text = document.getElementById('sync-status-text');
+            const refreshBtn = document.getElementById('manual-refresh-btn');
+            const modalBadge = document.getElementById('modal-sync-badge');
+            const pushBtn = document.getElementById('push-sheet-btn');
+            const disconnectBtn = document.getElementById('disconnect-sheet-btn');
+            const lastLabel = document.getElementById('last-synced-label');
+
+            if (!isSheetConnected()) {
+                if (dot) dot.className = 'w-2 h-2 rounded-full bg-slate-400';
+                if (text) text.textContent = 'Google 시트 연동';
+                if (refreshBtn) refreshBtn.classList.add('hidden');
+                if (modalBadge) {
+                    modalBadge.className = 'text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700';
+                    modalBadge.textContent = '미연결 (로컬 저장 모드)';
+                }
+                if (pushBtn) pushBtn.classList.add('hidden');
+                if (disconnectBtn) disconnectBtn.classList.add('hidden');
+                if (lastLabel) lastLabel.textContent = '';
+                return;
+            }
+
+            if (refreshBtn) refreshBtn.classList.remove('hidden');
+            if (pushBtn) pushBtn.classList.remove('hidden');
+            if (disconnectBtn) disconnectBtn.classList.toggle('hidden', isHostedInAppsScript);
+
+            if (stateType === 'syncing') {
+                if (dot) dot.className = 'w-2 h-2 rounded-full bg-amber-500 animate-ping';
+                if (text) text.textContent = customText || '시트 동기화 중...';
+            } else if (stateType === 'error') {
+                if (dot) dot.className = 'w-2 h-2 rounded-full bg-rose-500';
+                if (text) text.textContent = '시트 연결 오류';
+                if (modalBadge) {
+                    modalBadge.className = 'text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700';
+                    modalBadge.textContent = '연결 오류 (URL 및 배포 권한 확인)';
+                }
+            } else {
+                if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+                if (text) text.textContent = isHostedInAppsScript ? '구글 시트 내장 연동됨' : '시트 실시간 연동됨';
+                if (modalBadge) {
+                    modalBadge.className = 'text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700';
+                    modalBadge.textContent = isHostedInAppsScript ? '구글 시트 직접 호스팅 연결됨' : '실시간 연결 완료';
+                }
+            }
+
+            if (lastLabel && appState.lastSyncedAt) {
+                lastLabel.textContent = `최근 동기화: ${appState.lastSyncedAt}`;
+            }
+        }
+
+        async function callGoogleSheetAPI(payload) {
+            if (!isSheetConnected()) return null;
+            updateSyncStatusUI('syncing');
+            try {
+                let result;
+                if (isHostedInAppsScript) {
+                    result = await runAppsScriptServer(payload);
+                } else {
+                    const response = await fetch(appState.sheetUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                        body: JSON.stringify(payload)
+                    });
+                    result = await response.json();
+                }
+                if (!result || !result.ok) throw new Error((result && result.error) || 'Sheet API Error');
+                appState.lastSyncedAt = new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+                updateSyncStatusUI('connected');
+                return result;
+            } catch (err) {
+                console.error('Google Sheet Sync Error:', err);
+                updateSyncStatusUI('error');
+                showToast('구글 시트 동기화 실패: 배포 권한(모든 사용자) 및 URL을 확인해 주세요.', 'error');
+                return null;
+            }
+        }
+
+        async function syncFromGoogleSheet(showNotification = false) {
+            if (!isSheetConnected()) return;
+            updateSyncStatusUI('syncing', '불러오는 중...');
+            try {
+                let result;
+                if (isHostedInAppsScript) {
+                    result = await runAppsScriptServer({ action: 'getAll' });
+                } else {
+                    const sep = appState.sheetUrl.includes('?') ? '&' : '?';
+                    const response = await fetch(`${appState.sheetUrl}${sep}action=getAll&t=${Date.now()}`);
+                    result = await response.json();
+                }
+                if (!result || !result.ok) throw new Error((result && result.error) || 'Fetch failed');
+
+                if (Array.isArray(result.members) && result.members.length > 0) {
+                    appState.members = result.members;
+                    appState.attendance = result.attendance || {};
+                    saveState();
+                    renderAttendanceView();
+                    renderDirectory();
+                    if (!document.getElementById('view-stats').classList.contains('hidden')) {
+                        renderStatsView();
+                    }
+                } else if (appState.members.length > 0) {
+                    await pushAllToGoogleSheet(false);
+                }
+
+                appState.lastSyncedAt = new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+                updateSyncStatusUI('connected');
+                if (showNotification) showToast('Google 스프레드시트와 최신 동기화되었습니다.', 'success');
+            } catch (err) {
+                console.error(err);
+                updateSyncStatusUI('error');
+                if (showNotification) showToast('구글 시트에서 데이터를 불러오지 못했습니다.', 'error');
+            }
+        }
+
+        async function pushAllToGoogleSheet(askConfirm = true) {
+            if (!isSheetConnected()) return;
+            const executePush = async () => {
+                const res = await callGoogleSheetAPI({
+                    action: 'syncAll',
+                    members: appState.members,
+                    attendance: appState.attendance
+                });
+                if (res && res.ok) {
+                    showToast('전체 명부 및 출결 데이터가 구글 시트에 저장되었습니다.', 'success');
+                }
+            };
+
+            if (askConfirm) {
+                openConfirmModal('구글 시트 전체 업로드', '현재 기기의 명부와 출결 데이터를 Google 스프레드시트에 덮어쓰기 업로드하시겠습니까?', executePush);
+            } else {
+                await executePush();
+            }
+        }
+
+        function openSheetSyncModal() {
+            const urlInput = document.getElementById('sheet-webhook-url');
+            urlInput.value = isHostedInAppsScript ? '현재 구글 시트 웹 앱에서 직접 실행 중입니다' : (appState.sheetUrl || '');
+            urlInput.disabled = isHostedInAppsScript;
+            document.getElementById('apps-script-code-box').value = GOOGLE_APPS_SCRIPT_TEMPLATE;
+            updateSyncStatusUI(isSheetConnected() ? 'connected' : 'idle');
+            document.getElementById('sheet-sync-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeSheetSyncModal() {
+            document.getElementById('sheet-sync-modal').classList.add('hidden');
+        }
+
+        async function saveAndConnectGoogleSheet() {
+            const urlInput = document.getElementById('sheet-webhook-url').value.trim();
+            if (!urlInput || !urlInput.startsWith('https://script.google.com/')) {
+                showToast('올바른 Google Apps Script 웹 앱 URL(https://script.google.com/...)을 입력해 주세요.', 'error');
+                return;
+            }
+            appState.sheetUrl = urlInput;
+            localStorage.setItem(SHEET_URL_KEY, urlInput);
+            await syncFromGoogleSheet(true);
+        }
+
+        function disconnectGoogleSheet() {
+            appState.sheetUrl = '';
+            localStorage.removeItem(SHEET_URL_KEY);
+            document.getElementById('sheet-webhook-url').value = '';
+            updateSyncStatusUI('idle');
+            showToast('Google 스프레드시트 연동이 해제되었습니다.');
+        }
+
+        function copyAppsScriptCode() {
+            const textarea = document.getElementById('apps-script-code-box');
+            textarea.select();
+            textarea.setSelectionRange(0, 99999);
+            document.execCommand('copy');
+            showToast('Apps Script 코드가 클립보드에 복사되었습니다!', 'success');
+        }
+
+        function renderAvatarHTML(member, sizeClass = 'w-11 h-11', roundedClass = 'rounded-full', textSizeClass = 'text-sm', clickable = true) {
+            const isStudent = member.role === 'student';
+            const fallbackColors = isStudent ? 'bg-indigo-100 text-indigo-700' : 'bg-emerald-100 text-emerald-700';
+            const clickAttr = clickable ? `onclick="openDetailModal('${member.id}')"` : '';
+            const cursorClass = clickable ? 'cursor-pointer hover:ring-2 hover:ring-indigo-400 transition' : '';
+
+            if (member.photo) {
+                return `
+                    <div ${clickAttr} class="${sizeClass} ${roundedClass} overflow-hidden shrink-0 border border-slate-200 bg-slate-100 ${cursorClass}">
+                        <img src="${member.photo}" alt="${member.name}" class="w-full h-full object-cover"
+                             onerror="this.parentElement.innerHTML='<div class=\\'w-full h-full flex items-center justify-center font-bold ${textSizeClass} ${fallbackColors}\\'>${member.name.slice(0, 1)}</div>'">
+                    </div>
+                `;
+            }
+
+            return `
+                <div ${clickAttr} class="${sizeClass} ${roundedClass} flex items-center justify-center font-bold ${textSizeClass} shrink-0 ${fallbackColors} ${cursorClass}">
+                    ${member.name.slice(0, 1)}
+                </div>
+            `;
+        }
+
+        function compressImageToDataURL(file, targetSize = 240, quality = 0.75) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    const img = new Image();
+                    img.onload = function() {
+                        const canvas = document.createElement('canvas');
+                        canvas.width = targetSize;
+                        canvas.height = targetSize;
+                        const ctx = canvas.getContext('2d');
+
+                        const minSide = Math.min(img.width, img.height);
+                        const sx = (img.width - minSide) / 2;
+                        const sy = (img.height - minSide) / 2;
+
+                        ctx.fillStyle = '#ffffff';
+                        ctx.fillRect(0, 0, targetSize, targetSize);
+                        ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, targetSize, targetSize);
+
+                        const compressedBase64 = canvas.toDataURL('image/jpeg', quality);
+                        resolve(compressedBase64);
+                    };
+                    img.onerror = reject;
+                    img.src = event.target.result;
+                };
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+        }
+
+        async function handlePhotoFileSelect(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            if (!file.type.startsWith('image/')) {
+                showToast('이미지 파일만 업로드할 수 있습니다.', 'error');
+                return;
+            }
+
+            try {
+                const compressedDataUrl = await compressImageToDataURL(file, 240, 0.75);
+                document.getElementById('form-photo-data').value = compressedDataUrl;
+                updateFormPhotoPreview(compressedDataUrl);
+                showToast('프로필 사진이 적용되었습니다.', 'success');
+            } catch (err) {
+                showToast('사진을 처리하는 중 오류가 발생했습니다.', 'error');
+            }
+            event.target.value = '';
+        }
+
+        function updateFormPhotoPreview(photoDataUrl) {
+            const previewEl = document.getElementById('form-photo-preview');
+            const removeBtn = document.getElementById('form-photo-remove-btn');
+
+            if (photoDataUrl) {
+                previewEl.innerHTML = `<img src="${photoDataUrl}" alt="미리보기" class="w-full h-full object-cover">`;
+                removeBtn.classList.remove('hidden');
+            } else {
+                const nameVal = (document.getElementById('form-name')?.value || '').trim();
+                previewEl.innerHTML = nameVal
+                    ? `<span>${nameVal.slice(0, 1)}</span>`
+                    : `<i data-lucide="camera" class="w-6 h-6 text-indigo-400"></i>`;
+                removeBtn.classList.add('hidden');
+                lucide.createIcons();
+            }
+        }
+
+        function removeFormPhoto() {
+            document.getElementById('form-photo-data').value = '';
+            updateFormPhotoPreview('');
+            showToast('프로필 사진이 제거되었습니다.');
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const bgClass = type === 'success' ? 'bg-emerald-600' : type === 'error' ? 'bg-rose-600' : 'bg-slate-800';
+            toast.className = `toast-enter pointer-events-auto ${bgClass} text-white text-xs sm:text-sm font-medium px-4 py-3 rounded-xl shadow-lg flex items-center gap-2`;
+            toast.innerHTML = `<span>${message}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transition = 'opacity 0.2s';
+                setTimeout(() => toast.remove(), 200);
+            }, 2400);
+        }
+
+        function switchMainTab(tabName) {
+            ['attendance', 'directory', 'stats'].forEach(t => {
+                const view = document.getElementById(`view-${t}`);
+                const btn = document.getElementById(`tab-btn-${t}`);
+                if (t === tabName) {
+                    view.classList.remove('hidden');
+                    btn.classList.add('tab-active');
+                    btn.classList.remove('text-slate-500');
+                } else {
+                    view.classList.add('hidden');
+                    btn.classList.remove('tab-active');
+                    btn.classList.add('text-slate-500');
+                }
+            });
+
+            if (tabName === 'attendance') {
+                renderAttendanceView();
+            } else if (tabName === 'directory') {
+                renderDirectory();
+            } else if (tabName === 'stats') {
+                renderStatsView();
+            }
+            lucide.createIcons();
+        }
+
+        function updateDateUI() {
+            const picker = document.getElementById('sunday-date-picker');
+            picker.value = appState.selectedDate;
+
+            const d = parseDateISO(appState.selectedDate);
+            const dayNames = ['일요일(주일)', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
+            const isSunday = d.getDay() === 0;
+            const badge = document.getElementById('sunday-badge-label');
+            badge.textContent = `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 ${dayNames[d.getDay()]}`;
+            badge.className = isSunday
+                ? 'text-xs font-bold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-full'
+                : 'text-xs font-bold text-amber-700 bg-amber-100 px-2.5 py-1 rounded-full';
+        }
+
+        function handleDateChange(newDateStr) {
+            if (!newDateStr) return;
+            appState.selectedDate = newDateStr;
+            saveState();
+            renderAttendanceView();
+        }
+
+        function changeSunday(offsetDays) {
+            const d = parseDateISO(appState.selectedDate);
+            d.setDate(d.getDate() + offsetDays);
+            appState.selectedDate = formatDateISO(d);
+            saveState();
+            renderAttendanceView();
+        }
+
+        function setToRecentSunday() {
+            appState.selectedDate = getMostRecentSunday();
+            saveState();
+            renderAttendanceView();
+            showToast('이번 주일 날짜로 이동했습니다.');
+        }
+
+        function setAttendanceTarget(target) {
+            appState.attTarget = target;
+            const stuBtn = document.getElementById('att-target-student');
+            const teaBtn = document.getElementById('att-target-teacher');
+            const classFilters = document.getElementById('att-class-filters');
+
+            if (target === 'student') {
+                stuBtn.className = 'px-4 py-2 rounded-xl text-sm font-bold bg-indigo-600 text-white shadow-xs transition whitespace-nowrap';
+                teaBtn.className = 'px-4 py-2 rounded-xl text-sm font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition whitespace-nowrap';
+                classFilters.classList.remove('hidden');
+            } else {
+                teaBtn.className = 'px-4 py-2 rounded-xl text-sm font-bold bg-indigo-600 text-white shadow-xs transition whitespace-nowrap';
+                stuBtn.className = 'px-4 py-2 rounded-xl text-sm font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition whitespace-nowrap';
+                classFilters.classList.add('hidden');
+            }
+            renderAttendanceList();
+        }
+
+        function setAttGrade(grade) {
+            appState.attGrade = grade;
+            appState.attBan = 'all';
+            renderAttFilterButtons();
+            renderAttendanceList();
+        }
+
+        function setAttBan(ban) {
+            appState.attBan = ban;
+            renderAttFilterButtons();
+            renderAttendanceList();
+        }
+
+        function renderAttFilterButtons() {
+            const gradeContainer = document.getElementById('att-grade-buttons');
+            const banContainer = document.getElementById('att-ban-buttons');
+
+            const grades = [
+                { val: 'all', label: '전체 학년' },
+                { val: '1', label: '1학년 (4반)' },
+                { val: '2', label: '2학년 (4반)' },
+                { val: '3', label: '3학년 (3반)' }
+            ];
+
+            gradeContainer.innerHTML = grades.map(g => {
+                const active = String(appState.attGrade) === g.val;
+                return `<button onclick="setAttGrade('${g.val}')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition ${active ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">${g.label}</button>`;
+            }).join('');
+
+            if (appState.attGrade === 'all') {
+                banContainer.innerHTML = `<span class="text-xs text-slate-400 py-1">학년을 선택하면 반별(1~4반) 필터가 표시됩니다.</span>`;
+            } else {
+                const bans = GRADE_CONFIG[Number(appState.attGrade)].bans;
+                let html = `<button onclick="setAttBan('all')" class="px-3 py-1 rounded-lg text-xs font-semibold transition ${appState.attBan === 'all' ? 'bg-indigo-100 text-indigo-700 border border-indigo-300' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'}">${appState.attGrade}학년 전체</button>`;
+                bans.forEach(b => {
+                    const active = String(appState.attBan) === String(b);
+                    html += `<button onclick="setAttBan('${b}')" class="px-3 py-1 rounded-lg text-xs font-semibold transition ${active ? 'bg-indigo-100 text-indigo-700 border border-indigo-300' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'}">${appState.attGrade}학년 ${b}반</button>`;
+                });
+                banContainer.innerHTML = html;
+            }
+        }
+
+        function getFilteredAttendanceMembers() {
+            const keyword = (document.getElementById('att-search-input')?.value || '').trim().toLowerCase();
+
+            return appState.members
+                .filter(m => m.role === appState.attTarget)
+                .filter(m => {
+                    if (appState.attTarget === 'student') {
+                        if (appState.attGrade !== 'all' && String(m.grade) !== String(appState.attGrade)) return false;
+                        if (appState.attBan !== 'all' && String(m.ban) !== String(appState.attBan)) return false;
+                    }
+                    if (keyword) {
+                        const classText = m.grade > 0 ? `${m.grade}학년 ${m.ban}반 ${m.grade}-${m.ban}` : (m.position || '');
+                        const targetStr = `${m.name} ${classText} ${m.school || ''}`.toLowerCase();
+                        return targetStr.includes(keyword);
+                    }
+                    return true;
+                })
+                .sort((a, b) => {
+                    if (a.grade !== b.grade) return (a.grade || 99) - (b.grade || 99);
+                    if (a.ban !== b.ban) return (a.ban || 99) - (b.ban || 99);
+                    return a.name.localeCompare(b.name, 'ko');
+                });
+        }
+
+        function setMemberAttendance(memberId, status) {
+            const dateKey = appState.selectedDate;
+            if (!appState.attendance[dateKey]) {
+                appState.attendance[dateKey] = {};
+            }
+            const current = appState.attendance[dateKey][memberId] || { status: '', note: '' };
+
+            if (current.status === status) {
+                delete appState.attendance[dateKey][memberId];
+            } else {
+                appState.attendance[dateKey][memberId] = {
+                    status: status,
+                    note: current.note || ''
+                };
+            }
+
+            saveState();
+            renderAttendanceSummary();
+            renderAttendanceList();
+
+            if (isSheetConnected()) {
+                const updatedRec = appState.attendance[dateKey][memberId] || { status: '', note: '' };
+                callGoogleSheetAPI({
+                    action: 'saveAttendance',
+                    date: dateKey,
+                    records: { [memberId]: updatedRec }
+                });
+            }
+        }
+
+        function updateMemberAttendanceNote(memberId, noteText) {
+            const dateKey = appState.selectedDate;
+            if (!appState.attendance[dateKey]) {
+                appState.attendance[dateKey] = {};
+            }
+            const current = appState.attendance[dateKey][memberId] || { status: 'absent', note: '' };
+            appState.attendance[dateKey][memberId] = {
+                status: current.status || 'absent',
+                note: noteText
+            };
+            saveState();
+
+            if (isSheetConnected()) {
+                callGoogleSheetAPI({
+                    action: 'saveAttendance',
+                    date: dateKey,
+                    records: { [memberId]: appState.attendance[dateKey][memberId] }
+                });
+            }
+        }
+
+        function markFilteredAllPresent() {
+            const list = getFilteredAttendanceMembers();
+            if (list.length === 0) return;
+
+            const dateKey = appState.selectedDate;
+            if (!appState.attendance[dateKey]) appState.attendance[dateKey] = {};
+
+            const batchRecords = {};
+            list.forEach(m => {
+                const prevNote = appState.attendance[dateKey][m.id]?.note || '';
+                const rec = { status: 'present', note: prevNote };
+                appState.attendance[dateKey][m.id] = rec;
+                batchRecords[m.id] = rec;
+            });
+
+            saveState();
+            renderAttendanceSummary();
+            renderAttendanceList();
+            showToast(`${list.length}명 전원 출석 처리되었습니다.`, 'success');
+
+            if (isSheetConnected()) {
+                callGoogleSheetAPI({
+                    action: 'saveAttendance',
+                    date: dateKey,
+                    records: batchRecords
+                });
+            }
+        }
+
+        function resetFilteredAttendance() {
+            const list = getFilteredAttendanceMembers();
+            if (list.length === 0) return;
+
+            openConfirmModal('출석 기록 초기화', `현재 화면에 표시된 ${list.length}명의 [${appState.selectedDate}] 출석 체크를 초기화하시겠습니까?`, () => {
+                const dateKey = appState.selectedDate;
+                const batchRecords = {};
+                if (appState.attendance[dateKey]) {
+                    list.forEach(m => {
+                        delete appState.attendance[dateKey][m.id];
+                        batchRecords[m.id] = { status: '', note: '' };
+                    });
+                }
+                saveState();
+                renderAttendanceSummary();
+                renderAttendanceList();
+                showToast('출석 기록이 초기화되었습니다.');
+
+                if (isSheetConnected()) {
+                    callGoogleSheetAPI({
+                        action: 'saveAttendance',
+                        date: dateKey,
+                        records: batchRecords
+                    });
+                }
+            });
+        }
+
+        function renderAttendanceSummary() {
+            const dateKey = appState.selectedDate;
+            const dayRecords = appState.attendance[dateKey] || {};
+
+            const students = appState.members.filter(m => m.role === 'student');
+            const teachers = appState.members.filter(m => m.role === 'teacher');
+
+            let stuPresent = 0, stuLate = 0, stuAbsent = 0, stuOnline = 0;
+            students.forEach(s => {
+                const st = dayRecords[s.id]?.status;
+                if (st === 'present') stuPresent++;
+                else if (st === 'late') stuLate++;
+                else if (st === 'absent') stuAbsent++;
+                else if (st === 'online') stuOnline++;
+            });
+
+            let teaPresent = 0, teaLate = 0, teaAbsent = 0;
+            teachers.forEach(t => {
+                const st = dayRecords[t.id]?.status;
+                if (st === 'present' || st === 'online') teaPresent++;
+                else if (st === 'late') teaLate++;
+                else if (st === 'absent') teaAbsent++;
+            });
+
+            const stuAttendedTotal = stuPresent + stuLate + stuOnline;
+            const stuRate = students.length > 0 ? Math.round((stuAttendedTotal / students.length) * 100) : 0;
+
+            const container = document.getElementById('attendance-summary-cards');
+            container.innerHTML = `
+                <div class="bg-indigo-50/70 border border-indigo-100 rounded-xl p-3">
+                    <div class="text-xs font-semibold text-indigo-700">학생 출석 현황</div>
+                    <div class="mt-1 flex items-baseline gap-1.5">
+                        <span class="text-xl sm:text-2xl font-extrabold text-indigo-950">${stuAttendedTotal}</span>
+                        <span class="text-xs text-indigo-600 font-medium">/ ${students.length}명 (${stuRate}%)</span>
+                    </div>
+                    <div class="text-[11px] text-indigo-600/80 mt-0.5">출석 ${stuPresent} · 지각 ${stuLate} · 온라인 ${stuOnline}</div>
+                </div>
+
+                <div class="bg-rose-50/70 border border-rose-100 rounded-xl p-3">
+                    <div class="text-xs font-semibold text-rose-700">학생 결석 / 미체크</div>
+                    <div class="mt-1 flex items-baseline gap-1.5">
+                        <span class="text-xl sm:text-2xl font-extrabold text-rose-950">${stuAbsent}</span>
+                        <span class="text-xs text-rose-600 font-medium">명 결석</span>
+                    </div>
+                    <div class="text-[11px] text-rose-600/80 mt-0.5">미체크 ${students.length - stuAttendedTotal - stuAbsent}명</div>
+                </div>
+
+                <div class="bg-emerald-50/70 border border-emerald-100 rounded-xl p-3">
+                    <div class="text-xs font-semibold text-emerald-700">선생님 출석 현황</div>
+                    <div class="mt-1 flex items-baseline gap-1.5">
+                        <span class="text-xl sm:text-2xl font-extrabold text-emerald-950">${teaPresent + teaLate}</span>
+                        <span class="text-xs text-emerald-600 font-medium">/ ${teachers.length}명</span>
+                    </div>
+                    <div class="text-[11px] text-emerald-600/80 mt-0.5">출석 ${teaPresent} · 지각 ${teaLate} · 결석 ${teaAbsent}</div>
+                </div>
+
+                <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3">
+                    <div class="text-xs font-semibold text-slate-600">전체 예배 인원</div>
+                    <div class="mt-1 flex items-baseline gap-1.5">
+                        <span class="text-xl sm:text-2xl font-extrabold text-slate-900">${stuAttendedTotal + teaPresent + teaLate}</span>
+                        <span class="text-xs text-slate-500 font-medium">명 참여</span>
+                    </div>
+                    <div class="text-[11px] text-slate-500 mt-0.5">재적 총 ${students.length + teachers.length}명</div>
+                </div>
+            `;
+        }
+
+        function renderAttendanceList() {
+            const container = document.getElementById('attendance-list-container');
+            const list = getFilteredAttendanceMembers();
+            const dayRecords = appState.attendance[appState.selectedDate] || {};
+
+            if (list.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-white rounded-2xl border border-slate-200 p-10 text-center">
+                        <p class="text-sm font-medium text-slate-500">조건에 해당하는 인원이 없습니다.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            const homeroomMap = {};
+            appState.members.filter(m => m.role === 'teacher' && m.grade > 0 && m.ban > 0).forEach(t => {
+                homeroomMap[`${t.grade}-${t.ban}`] = t.name;
+            });
+
+            container.innerHTML = list.map(member => {
+                const record = dayRecords[member.id] || { status: '', note: '' };
+                const isStudent = member.role === 'student';
+                const classBadge = isStudent
+                    ? `${member.grade}학년 ${member.ban}반`
+                    : (member.grade > 0 ? `${member.grade}-${member.ban} 담임` : (member.position || '교사'));
+                const homeroomTeacher = isStudent ? homeroomMap[`${member.grade}-${member.ban}`] : '';
+
+                const statusButtons = Object.entries(ATTENDANCE_STATUS).map(([key, cfg]) => {
+                    const isSelected = record.status === key;
+                    const btnStyle = isSelected ? cfg.bg : cfg.inactive;
+                    return `
+                        <button type="button"
+                            onclick="setMemberAttendance('${member.id}', '${key}')"
+                            class="flex-1 sm:flex-none px-3 py-2 sm:py-1.5 rounded-xl border text-xs sm:text-sm font-bold transition shadow-2xs ${btnStyle}">
+                            ${cfg.label}
+                        </button>
+                    `;
+                }).join('');
+
+                return `
+                    <div class="bg-white rounded-2xl border ${record.status ? 'border-slate-300' : 'border-slate-200'} p-4 shadow-2xs hover:border-indigo-300 transition">
+                        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                            <div class="flex items-center justify-between lg:justify-start gap-3">
+                                <div class="flex items-center gap-3">
+                                    ${renderAvatarHTML(member, 'w-11 h-11', 'rounded-full', 'text-sm', true)}
+                                    <div>
+                                        <div class="flex items-center gap-2 flex-wrap">
+                                            <button type="button" onclick="openDetailModal('${member.id}')" class="font-bold text-base text-slate-900 hover:text-indigo-600 transition text-left">${member.name}</button>
+                                            <span class="text-xs font-semibold px-2 py-0.5 rounded-md ${isStudent ? 'bg-slate-100 text-slate-700' : 'bg-emerald-50 text-emerald-700'}">
+                                                ${classBadge}
+                                            </span>
+                                            ${homeroomTeacher ? `<span class="text-[11px] text-slate-400">담임: ${homeroomTeacher}T</span>` : ''}
+                                        </div>
+                                        <div class="text-xs text-slate-500 mt-0.5 flex items-center gap-2 flex-wrap">
+                                            ${member.school ? `<span>${member.school}</span>` : ''}
+                                            ${member.phone ? `<a href="tel:${member.phone}" class="text-indigo-600 hover:underline">${member.phone}</a>` : ''}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                                <div class="flex items-center gap-1.5">
+                                    ${statusButtons}
+                                </div>
+                                <input type="text"
+                                    value="${(record.note || '').replace(/"/g, '&quot;')}"
+                                    onchange="updateMemberAttendanceNote('${member.id}', this.value)"
+                                    placeholder="사유/비고 입력"
+                                    class="sm:w-44 px-3 py-1.5 text-xs border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none">
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderAttendanceView() {
+            updateDateUI();
+            renderAttFilterButtons();
+            renderAttendanceSummary();
+            renderAttendanceList();
+            lucide.createIcons();
+        }
+
+        function handleDirRoleChange() {
+            const role = document.getElementById('dir-filter-role').value;
+            const gradeWrap = document.getElementById('dir-grade-wrapper');
+            const banWrap = document.getElementById('dir-ban-wrapper');
+            if (role === 'teacher') {
+                gradeWrap.classList.add('opacity-40', 'pointer-events-none');
+                banWrap.classList.add('opacity-40', 'pointer-events-none');
+            } else {
+                gradeWrap.classList.remove('opacity-40', 'pointer-events-none');
+                banWrap.classList.remove('opacity-40', 'pointer-events-none');
+            }
+            renderDirectory();
+        }
+
+        function handleDirGradeChange() {
+            const grade = document.getElementById('dir-filter-grade').value;
+            const banSelect = document.getElementById('dir-filter-ban');
+            banSelect.innerHTML = `<option value="all">전체 반</option>`;
+
+            if (grade !== 'all') {
+                const bans = GRADE_CONFIG[Number(grade)].bans;
+                bans.forEach(b => {
+                    banSelect.innerHTML += `<option value="${b}">${grade}학년 ${b}반</option>`;
+                });
+            }
+            renderDirectory();
+        }
+
+        function renderDirectory() {
+            const roleFilter = document.getElementById('dir-filter-role').value;
+            const gradeFilter = document.getElementById('dir-filter-grade').value;
+            const banFilter = document.getElementById('dir-filter-ban').value;
+            const keyword = (document.getElementById('dir-search-input').value || '').trim().toLowerCase();
+
+            const currentMonth = new Date().getMonth() + 1;
+
+            const filtered = appState.members
+                .filter(m => {
+                    if (roleFilter !== 'all' && m.role !== roleFilter) return false;
+                    if (m.role === 'student') {
+                        if (gradeFilter !== 'all' && String(m.grade) !== gradeFilter) return false;
+                        if (banFilter !== 'all' && String(m.ban) !== banFilter) return false;
+                    }
+                    if (keyword) {
+                        const searchBlob = `${m.name} ${m.school || ''} ${m.phone || ''} ${m.parentPhone || ''} ${m.birth || ''} ${m.address || ''} ${m.memo || ''} ${m.position || ''} ${m.grade}학년 ${m.ban}반`.toLowerCase();
+                        return searchBlob.includes(keyword);
+                    }
+                    return true;
+                })
+                .sort((a, b) => {
+                    if (a.role !== b.role) return a.role === 'student' ? -1 : 1;
+                    if (a.grade !== b.grade) return (a.grade || 99) - (b.grade || 99);
+                    if (a.ban !== b.ban) return (a.ban || 99) - (b.ban || 99);
+                    return a.name.localeCompare(b.name, 'ko');
+                });
+
+            document.getElementById('directory-count-label').textContent = `검색 결과: 총 ${filtered.length}명`;
+
+            const grid = document.getElementById('directory-grid');
+            if (filtered.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-full bg-white rounded-2xl border border-slate-200 p-12 text-center">
+                        <p class="text-sm text-slate-500">일치하는 인적사항 정보가 없습니다.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            grid.innerHTML = filtered.map(m => {
+                const isStudent = m.role === 'student';
+                const birthMonth = m.birth ? Number(m.birth.split('-')[1]) : 0;
+                const isBirthdayMonth = birthMonth === currentMonth;
+
+                const groupLabel = isStudent
+                    ? `${m.grade}학년 ${m.ban}반`
+                    : (m.grade > 0 ? `${m.grade}학년 ${m.ban}반 담임` : (m.position || '교사'));
+
+                return `
+                    <div class="bg-white rounded-2xl border ${isBirthdayMonth ? 'border-amber-300 ring-1 ring-amber-200' : 'border-slate-200'} p-4 shadow-2xs flex flex-col justify-between hover:shadow-md transition">
+                        <div>
+                            <div class="flex items-start justify-between gap-2 pb-3 border-b border-slate-100">
+                                <div class="flex items-center gap-3">
+                                    ${renderAvatarHTML(m, 'w-12 h-12', 'rounded-xl', 'text-base', true)}
+                                    <div>
+                                        <div class="flex items-center gap-1.5 flex-wrap">
+                                            <button type="button" onclick="openDetailModal('${m.id}')" class="font-bold text-base text-slate-900 hover:text-indigo-600 transition text-left">${m.name}</button>
+                                            <span class="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">${m.gender || '-'}</span>
+                                            ${isBirthdayMonth ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">🎂 ${birthMonth}월 생일</span>` : ''}
+                                        </div>
+                                        <p class="text-xs font-semibold ${isStudent ? 'text-indigo-600' : 'text-emerald-700'} mt-0.5">
+                                            ${groupLabel} ${m.school ? `· ${m.school}` : ''}
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <div class="flex items-center gap-1">
+                                    <button onclick="openDetailModal('${m.id}')" class="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition" title="상세 프로필 보기">
+                                        <i data-lucide="eye" class="w-4 h-4"></i>
+                                    </button>
+                                    <button onclick="openEditMemberModal('${m.id}')" class="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition" title="정보 수정">
+                                        <i data-lucide="pencil" class="w-4 h-4"></i>
+                                    </button>
+                                    <button onclick="deleteMember('${m.id}')" class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition" title="삭제">
+                                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <dl class="mt-3 space-y-1.5 text-xs">
+                                <div class="flex justify-between gap-2">
+                                    <dt class="text-slate-400 shrink-0">본인 연락처</dt>
+                                    <dd class="font-semibold text-slate-800 text-right">
+                                        ${m.phone ? `<a href="tel:${m.phone}" class="text-indigo-600 hover:underline">${m.phone}</a>` : '<span class="text-slate-300">미입력</span>'}
+                                    </dd>
+                                </div>
+                                ${isStudent ? `
+                                <div class="flex justify-between gap-2">
+                                    <dt class="text-slate-400 shrink-0">보호자 연락처</dt>
+                                    <dd class="font-semibold text-slate-800 text-right">
+                                        ${m.parentPhone ? `<a href="tel:${m.parentPhone.replace(/[^0-9-]/g, '')}" class="text-slate-800 hover:text-indigo-600">${m.parentPhone}</a>` : '<span class="text-slate-300">미입력</span>'}
+                                    </dd>
+                                </div>` : ''}
+                                <div class="flex justify-between gap-2">
+                                    <dt class="text-slate-400 shrink-0">생년월일</dt>
+                                    <dd class="font-medium text-slate-700 text-right">${m.birth || '<span class="text-slate-300">미입력</span>'}</dd>
+                                </div>
+                                <div class="flex justify-between gap-2">
+                                    <dt class="text-slate-400 shrink-0">거주지/주소</dt>
+                                    <dd class="font-medium text-slate-700 text-right truncate max-w-[200px]" title="${m.address || ''}">${m.address || '<span class="text-slate-300">미입력</span>'}</dd>
+                                </div>
+                            </dl>
+                        </div>
+
+                        <div class="mt-3 pt-2.5 border-t border-slate-100">
+                            <p class="text-xs text-slate-600 bg-slate-50 rounded-xl px-3 py-2 leading-relaxed">
+                                <span class="font-semibold text-slate-500">메모:</span> ${m.memo ? m.memo : '등록된 특이사항이 없습니다.'}
+                            </p>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        function renderStatsView() {
+            const dateKey = appState.selectedDate;
+            document.getElementById('stats-date-display').textContent = dateKey;
+            const dayRecords = appState.attendance[dateKey] || {};
+
+            const grid = document.getElementById('stats-class-grid');
+            let cardsHtml = '';
+
+            [1, 2, 3].forEach(grade => {
+                GRADE_CONFIG[grade].bans.forEach(ban => {
+                    const classStudents = appState.members.filter(m => m.role === 'student' && m.grade === grade && m.ban === ban);
+                    const homeroom = appState.members.find(m => m.role === 'teacher' && m.grade === grade && m.ban === ban);
+
+                    let presentCount = 0;
+                    classStudents.forEach(s => {
+                        const st = dayRecords[s.id]?.status;
+                        if (st === 'present' || st === 'late' || st === 'online') presentCount++;
+                    });
+
+                    const rate = classStudents.length > 0 ? Math.round((presentCount / classStudents.length) * 100) : 0;
+
+                    cardsHtml += `
+                        <div class="border border-slate-200 rounded-xl p-4 bg-slate-50/50">
+                            <div class="flex items-center justify-between">
+                                <span class="font-bold text-sm text-slate-900">${grade}학년 ${ban}반</span>
+                                <span class="text-xs font-semibold text-slate-500">담임: ${homeroom ? homeroom.name : '미배정'}</span>
+                            </div>
+                            <div class="mt-3 flex items-baseline justify-between">
+                                <div>
+                                    <span class="text-2xl font-extrabold text-indigo-600">${presentCount}</span>
+                                    <span class="text-xs text-slate-500">/ ${classStudents.length}명</span>
+                                </div>
+                                <span class="text-xs font-bold px-2 py-0.5 rounded-full ${rate >= 80 ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">
+                                    출석률 ${rate}%
+                                </span>
+                            </div>
+                            <div class="w-full bg-slate-200 h-2 rounded-full mt-2 overflow-hidden">
+                                <div class="bg-indigo-600 h-full rounded-full transition-all" style="width: ${rate}%"></div>
+                            </div>
+                        </div>
+                    `;
+                });
+            });
+
+            const teachers = appState.members.filter(m => m.role === 'teacher');
+            let teaPresent = 0;
+            teachers.forEach(t => {
+                const st = dayRecords[t.id]?.status;
+                if (st === 'present' || st === 'late' || st === 'online') teaPresent++;
+            });
+            const teaRate = teachers.length > 0 ? Math.round((teaPresent / teachers.length) * 100) : 0;
+
+            cardsHtml += `
+                <div class="border border-emerald-200 rounded-xl p-4 bg-emerald-50/50">
+                    <div class="flex items-center justify-between">
+                        <span class="font-bold text-sm text-emerald-900">선생님(교사진)</span>
+                        <span class="text-xs font-semibold text-emerald-700">전체 교사</span>
+                    </div>
+                    <div class="mt-3 flex items-baseline justify-between">
+                        <div>
+                            <span class="text-2xl font-extrabold text-emerald-700">${teaPresent}</span>
+                            <span class="text-xs text-emerald-600">/ ${teachers.length}명</span>
+                        </div>
+                        <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                            출석률 ${teaRate}%
+                        </span>
+                    </div>
+                    <div class="w-full bg-emerald-200/70 h-2 rounded-full mt-2 overflow-hidden">
+                        <div class="bg-emerald-600 h-full rounded-full transition-all" style="width: ${teaRate}%"></div>
+                    </div>
+                </div>
+            `;
+
+            grid.innerHTML = cardsHtml;
+
+            const monthSelect = document.getElementById('birthday-month-select');
+            if (monthSelect.options.length === 0) {
+                const curM = new Date().getMonth() + 1;
+                for (let m = 1; m <= 12; m++) {
+                    const opt = document.createElement('option');
+                    opt.value = m;
+                    opt.textContent = `${m}월`;
+                    if (m === curM) opt.selected = true;
+                    monthSelect.appendChild(opt);
+                }
+            }
+            renderBirthdayList();
+        }
+
+        function renderBirthdayList() {
+            const targetMonth = Number(document.getElementById('birthday-month-select').value);
+            const grid = document.getElementById('birthday-list-grid');
+
+            const list = appState.members
+                .filter(m => m.birth && Number(m.birth.split('-')[1]) === targetMonth)
+                .sort((a, b) => Number(a.birth.split('-')[2]) - Number(b.birth.split('-')[2]));
+
+            if (list.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-full py-8 text-center text-sm text-slate-500 bg-slate-50 rounded-xl">
+                        ${targetMonth}월 생일자가 없습니다.
+                    </div>
+                `;
+                return;
+            }
+
+            grid.innerHTML = list.map(m => {
+                const day = Number(m.birth.split('-')[2]);
+                const isStudent = m.role === 'student';
+                const label = isStudent ? `${m.grade}학년 ${m.ban}반` : (m.position || '선생님');
+                return `
+                    <div class="flex items-center justify-between p-3.5 rounded-xl border border-amber-200 bg-amber-50/40">
+                        <div class="flex items-center gap-3">
+                            ${renderAvatarHTML(m, 'w-11 h-11', 'rounded-xl', 'text-sm', true)}
+                            <div>
+                                <div class="flex items-center gap-1.5">
+                                    <button type="button" onclick="openDetailModal('${m.id}')" class="font-bold text-sm text-slate-900 hover:text-indigo-600 transition">${m.name}</button>
+                                    <span class="text-[11px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">${targetMonth}/${day}</span>
+                                </div>
+                                <div class="text-xs text-slate-600 mt-0.5">${label} · ${m.birth}</div>
+                            </div>
+                        </div>
+                        ${m.phone ? `<a href="tel:${m.phone}" class="p-2 bg-white border border-slate-200 rounded-lg text-indigo-600 hover:bg-indigo-50" title="축하 전화"><i data-lucide="phone" class="w-4 h-4"></i></a>` : ''}
+                    </div>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        function openDetailModal(memberId) {
+            const m = appState.members.find(item => item.id === memberId);
+            if (!m) return;
+
+            const isStudent = m.role === 'student';
+            const currentMonth = new Date().getMonth() + 1;
+            const birthMonth = m.birth ? Number(m.birth.split('-')[1]) : 0;
+
+            document.getElementById('detail-role-badge').textContent = isStudent ? '학생 프로필' : '선생님(교사) 프로필';
+            document.getElementById('detail-name').textContent = m.name;
+            document.getElementById('detail-gender').textContent = m.gender || '-';
+            document.getElementById('detail-bday-badge').classList.toggle('hidden', birthMonth !== currentMonth);
+
+            const subtitle = isStudent
+                ? `${m.grade}학년 ${m.ban}반 ${m.school ? `· ${m.school}` : ''}`
+                : (m.grade > 0 ? `${m.grade}학년 ${m.ban}반 담임 (${m.position || '교사'})` : (m.position || '중등부 교사'));
+            document.getElementById('detail-subtitle').textContent = subtitle;
+
+            const avatarEl = document.getElementById('detail-avatar');
+            if (m.photo) {
+                avatarEl.innerHTML = `<img src="${m.photo}" alt="${m.name}" class="w-full h-full object-cover">`;
+            } else {
+                avatarEl.className = `relative z-20 w-24 h-24 rounded-2xl border-4 border-white shadow-lg flex items-center justify-center font-extrabold text-3xl overflow-hidden shrink-0 ${isStudent ? 'bg-indigo-100 text-indigo-700' : 'bg-emerald-100 text-emerald-700'}`;
+                avatarEl.textContent = m.name.slice(0, 1);
+            }
+
+            document.getElementById('detail-edit-btn').onclick = () => {
+                closeDetailModal();
+                openEditMemberModal(m.id);
+            };
+
+            let cntPresent = 0, cntLate = 0, cntAbsent = 0, cntOnline = 0;
+            Object.values(appState.attendance).forEach(dayMap => {
+                const st = dayMap[m.id]?.status;
+                if (st === 'present') cntPresent++;
+                else if (st === 'late') cntLate++;
+                else if (st === 'absent') cntAbsent++;
+                else if (st === 'online') cntOnline++;
+            });
+
+            document.getElementById('detail-att-summary').innerHTML = `
+                <div>
+                    <div class="text-[11px] text-slate-500">출석</div>
+                    <div class="text-base font-extrabold text-emerald-600">${cntPresent}회</div>
+                </div>
+                <div>
+                    <div class="text-[11px] text-slate-500">지각</div>
+                    <div class="text-base font-extrabold text-amber-600">${cntLate}회</div>
+                </div>
+                <div>
+                    <div class="text-[11px] text-slate-500">온라인</div>
+                    <div class="text-base font-extrabold text-sky-600">${cntOnline}회</div>
+                </div>
+                <div>
+                    <div class="text-[11px] text-slate-500">결석</div>
+                    <div class="text-base font-extrabold text-rose-600">${cntAbsent}회</div>
+                </div>
+            `;
+
+            document.getElementById('detail-info-list').innerHTML = `
+                <div class="flex justify-between gap-3">
+                    <dt class="text-slate-400">본인 연락처</dt>
+                    <dd class="font-bold text-slate-800">${m.phone ? `<a href="tel:${m.phone}" class="text-indigo-600 hover:underline">${m.phone}</a>` : '미입력'}</dd>
+                </div>
+                ${isStudent ? `
+                <div class="flex justify-between gap-3">
+                    <dt class="text-slate-400">보호자 연락처</dt>
+                    <dd class="font-bold text-slate-800">${m.parentPhone ? `<a href="tel:${m.parentPhone.replace(/[^0-9-]/g, '')}" class="text-indigo-600 hover:underline">${m.parentPhone}</a>` : '미입력'}</dd>
+                </div>` : ''}
+                <div class="flex justify-between gap-3">
+                    <dt class="text-slate-400">생년월일</dt>
+                    <dd class="font-semibold text-slate-800">${m.birth || '미입력'}</dd>
+                </div>
+                ${isStudent ? `
+                <div class="flex justify-between gap-3">
+                    <dt class="text-slate-400">학교명</dt>
+                    <dd class="font-semibold text-slate-800">${m.school || '미입력'}</dd>
+                </div>` : ''}
+                <div class="flex justify-between gap-3">
+                    <dt class="text-slate-400 shrink-0">주소 / 거주지</dt>
+                    <dd class="font-semibold text-slate-800 text-right">${m.address || '미입력'}</dd>
+                </div>
+            `;
+
+            document.getElementById('detail-memo').textContent = m.memo || '등록된 특이사항이 없습니다.';
+
+            document.getElementById('detail-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeDetailModal() {
+            document.getElementById('detail-modal').classList.add('hidden');
+        }
+
+        function updateFormBanOptions(selectedBan = 1) {
+            const grade = Number(document.getElementById('form-grade').value);
+            const banSelect = document.getElementById('form-ban');
+            banSelect.innerHTML = '';
+
+            if (grade === 0) {
+                banSelect.innerHTML = `<option value="0">담당 반 없음 (전체)</option>`;
+                return;
+            }
+
+            const bans = GRADE_CONFIG[grade]?.bans || [1, 2, 3, 4];
+            bans.forEach(b => {
+                const opt = document.createElement('option');
+                opt.value = b;
+                opt.textContent = `${b}반`;
+                if (Number(selectedBan) === b) opt.selected = true;
+                banSelect.appendChild(opt);
+            });
+        }
+
+        function openMemberModal(role, existingMember = null) {
+            const modal = document.getElementById('member-modal');
+            const title = document.getElementById('member-modal-title');
+            const isStudent = role === 'student';
+
+            document.getElementById('form-member-id').value = existingMember ? existingMember.id : '';
+            document.getElementById('form-member-role').value = role;
+
+            title.textContent = existingMember
+                ? `${isStudent ? '학생' : '선생님'} 정보 수정`
+                : `${isStudent ? '학생' : '선생님'} 신규 등록`;
+
+            const gradeSelect = document.getElementById('form-grade');
+            gradeSelect.innerHTML = `
+                <option value="1">중학교 1학년</option>
+                <option value="2">중학교 2학년</option>
+                <option value="3">중학교 3학년</option>
+                ${!isStudent ? '<option value="0">전체 / 부서 임원 (반 미배정)</option>' : ''}
+            `;
+
+            document.getElementById('form-grade-label').innerHTML = isStudent ? '학년 <span class="text-rose-500">*</span>' : '담당 학년';
+            document.getElementById('form-ban-label').innerHTML = isStudent ? '반 <span class="text-rose-500">*</span>' : '담당 반';
+            document.getElementById('form-teacher-position-wrap').classList.toggle('hidden', isStudent);
+            document.getElementById('form-parent-phone-wrap').classList.toggle('hidden', !isStudent);
+            document.getElementById('form-school-wrap').classList.toggle('hidden', !isStudent);
+
+            if (existingMember) {
+                document.getElementById('form-name').value = existingMember.name || '';
+                document.getElementById('form-gender').value = existingMember.gender || '남';
+                gradeSelect.value = existingMember.grade ?? (isStudent ? 1 : 0);
+                updateFormBanOptions(existingMember.ban ?? 1);
+                document.getElementById('form-position').value = existingMember.position || '';
+                document.getElementById('form-phone').value = existingMember.phone || '';
+                document.getElementById('form-parent-phone').value = existingMember.parentPhone || '';
+                document.getElementById('form-birth').value = existingMember.birth || '';
+                document.getElementById('form-school').value = existingMember.school || '';
+                document.getElementById('form-address').value = existingMember.address || '';
+                document.getElementById('form-memo').value = existingMember.memo || '';
+                document.getElementById('form-photo-data').value = existingMember.photo || '';
+                updateFormPhotoPreview(existingMember.photo || '');
+            } else {
+                document.getElementById('member-form').reset();
+                document.getElementById('form-member-id').value = '';
+                document.getElementById('form-member-role').value = role;
+                document.getElementById('form-photo-data').value = '';
+                updateFormPhotoPreview('');
+                gradeSelect.value = isStudent ? '1' : '0';
+                updateFormBanOptions(isStudent ? 1 : 0);
+            }
+
+            modal.classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function openEditMemberModal(memberId) {
+            const member = appState.members.find(m => m.id === memberId);
+            if (!member) return;
+            openMemberModal(member.role, member);
+        }
+
+        function closeMemberModal() {
+            document.getElementById('member-modal').classList.add('hidden');
+        }
+
+        function saveMemberForm(event) {
+            event.preventDefault();
+            const id = document.getElementById('form-member-id').value;
+            const role = document.getElementById('form-member-role').value;
+            const grade = Number(document.getElementById('form-grade').value);
+            const ban = Number(document.getElementById('form-ban').value);
+            const photoData = document.getElementById('form-photo-data').value;
+
+            const memberObj = {
+                id: id || `${role === 'student' ? 's' : 't'}-${Date.now()}`,
+                role: role,
+                name: document.getElementById('form-name').value.trim(),
+                gender: document.getElementById('form-gender').value,
+                grade: grade,
+                ban: grade === 0 ? 0 : ban,
+                position: role === 'teacher' ? (document.getElementById('form-position').value.trim() || (grade > 0 ? `${grade}학년 ${ban}반 담임` : '교사')) : '',
+                phone: document.getElementById('form-phone').value.trim(),
+                parentPhone: role === 'student' ? document.getElementById('form-parent-phone').value.trim() : '',
+                birth: document.getElementById('form-birth').value,
+                school: role === 'student' ? document.getElementById('form-school').value.trim() : '',
+                address: document.getElementById('form-address').value.trim(),
+                memo: document.getElementById('form-memo').value.trim(),
+                photo: photoData || ''
+            };
+
+            if (id) {
+                const idx = appState.members.findIndex(m => m.id === id);
+                if (idx !== -1) appState.members[idx] = memberObj;
+                showToast(`${memberObj.name} 님의 정보가 수정되었습니다.`, 'success');
+            } else {
+                appState.members.push(memberObj);
+                showToast(`${memberObj.name} 님이 신규 등록되었습니다.`, 'success');
+            }
+
+            saveState();
+            closeMemberModal();
+            renderDirectory();
+            renderAttendanceSummary();
+            renderAttendanceList();
+
+            if (isSheetConnected()) {
+                callGoogleSheetAPI({
+                    action: 'upsertMember',
+                    member: memberObj
+                });
+            }
+        }
+
+        function deleteMember(memberId) {
+            const member = appState.members.find(m => m.id === memberId);
+            if (!member) return;
+
+            openConfirmModal('명부 삭제 확인', `[${member.name}] 님의 인적사항과 출결 기록을 삭제하시겠습니까?`, () => {
+                appState.members = appState.members.filter(m => m.id !== memberId);
+                Object.keys(appState.attendance).forEach(dateKey => {
+                    delete appState.attendance[dateKey][memberId];
+                });
+                saveState();
+                renderDirectory();
+                renderAttendanceSummary();
+                renderAttendanceList();
+                showToast('삭제가 완료되었습니다.');
+
+                if (isSheetConnected()) {
+                    callGoogleSheetAPI({
+                        action: 'deleteMember',
+                        memberId: memberId
+                    });
+                }
+            });
+        }
+
+        function openBackupModal() {
+            document.getElementById('backup-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeBackupModal() {
+            document.getElementById('backup-modal').classList.add('hidden');
+        }
+
+        function exportJSON() {
+            const dataStr = JSON.stringify({
+                exportedAt: new Date().toISOString(),
+                members: appState.members,
+                attendance: appState.attendance
+            }, null, 2);
+
+            const blob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `중등부_출결명부_백업_${appState.selectedDate}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('JSON 백업 파일이 다운로드되었습니다.', 'success');
+        }
+
+        function importJSON(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if (!Array.isArray(parsed.members)) throw new Error('Invalid format');
+                    appState.members = parsed.members;
+                    appState.attendance = parsed.attendance || {};
+                    saveState();
+                    closeBackupModal();
+                    renderAttendanceView();
+                    renderDirectory();
+                    showToast('백업 데이터를 성공적으로 불러왔습니다.', 'success');
+                } catch (err) {
+                    showToast('올바른 백업 JSON 파일이 아닙니다.', 'error');
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        function exportCSV() {
+            const dateKey = appState.selectedDate;
+            const dayRecords = appState.attendance[dateKey] || {};
+
+            const headers = ['구분', '학년', '반', '직분', '이름', '성별', '본인연락처', '보호자연락처', '생년월일', '학교', '주소', '특이사항', `${dateKey}_출결상태`, `${dateKey}_출결비고`];
+            const rows = appState.members.map(m => {
+                const rec = dayRecords[m.id] || { status: '', note: '' };
+                const statusLabel = rec.status ? (ATTENDANCE_STATUS[rec.status]?.label || rec.status) : '미체크';
+                return [
+                    m.role === 'student' ? '학생' : '선생님',
+                    m.grade > 0 ? `${m.grade}학년` : '-',
+                    m.ban > 0 ? `${m.ban}반` : '-',
+                    m.position || '-',
+                    m.name,
+                    m.gender || '',
+                    m.phone || '',
+                    m.parentPhone || '',
+                    m.birth || '',
+                    m.school || '',
+                    m.address || '',
+                    m.memo || '',
+                    statusLabel,
+                    rec.note || ''
+                ].map(val => `"${String(val).replace(/"/g, '""')}"`).join(',');
+            });
+
+            const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `중등부_명부_및_출결_${dateKey}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('엑셀(CSV) 파일이 다운로드되었습니다.', 'success');
+        }
+
+        function confirmResetSampleData() {
+            closeBackupModal();
+            openConfirmModal('2026 만나중등부 명부 복원', '현재 저장된 데이터를 초기화하고 [2026 만나중등부 출석체크] 엑셀 명부 데이터로 복원하시겠습니까?', () => {
+                localStorage.removeItem(STORAGE_KEY);
+                loadState();
+                renderAttendanceView();
+                renderDirectory();
+                showToast('2026 만나중등부 명부로 복원되었습니다.', 'success');
+            });
+        }
+
+        function confirmClearAllMembers() {
+            closeBackupModal();
+            openConfirmModal('명단 전체 비우기', '등록된 모든 학생과 선생님 명부 및 출결 기록을 완전히 비우시겠습니까?', () => {
+                appState.members = [];
+                appState.attendance = {};
+                saveState();
+                renderAttendanceView();
+                renderDirectory();
+                showToast('모든 명단과 출결 기록이 초기화되었습니다.');
+            });
+        }
+
+        function importCSV(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const text = e.target.result.replace(/^\uFEFF/, '');
+                    const lines = text.split(/\r?\n/).filter(l => l.trim());
+                    if (lines.length <= 1) throw new Error('Empty CSV');
+
+                    const imported = [];
+                    for (let i = 1; i < lines.length; i++) {
+                        const cols = lines[i].split(',').map(c => c.replace(/^"|"$/g, '').trim());
+                        if (cols.length < 5 || !cols[4]) continue;
+                        const isTeacher = cols[0].includes('선생') || cols[0].includes('교사');
+                        const gradeNum = parseInt(cols[1], 10) || 0;
+                        const banNum = parseInt(cols[2], 10) || 0;
+                        imported.push({
+                            id: `${isTeacher ? 't' : 's'}-csv-${Date.now()}-${i}`,
+                            role: isTeacher ? 'teacher' : 'student',
+                            grade: gradeNum,
+                            ban: banNum,
+                            position: cols[3] && cols[3] !== '-' ? cols[3] : '',
+                            name: cols[4],
+                            gender: cols[5] || '',
+                            phone: cols[6] || '',
+                            parentPhone: cols[7] || '',
+                            birth: cols[8] || '',
+                            school: cols[9] || '',
+                            address: cols[10] || '',
+                            memo: cols[11] || '',
+                            photo: ''
+                        });
+                    }
+                    if (imported.length === 0) throw new Error('No valid rows');
+                    appState.members = [...appState.members, ...imported];
+                    saveState();
+                    closeBackupModal();
+                    renderAttendanceView();
+                    renderDirectory();
+                    showToast(`엑셀(CSV)에서 ${imported.length}명의 명단을 불러왔습니다.`, 'success');
+                } catch (err) {
+                    showToast('CSV 파일 형식을 확인해 주세요. (엑셀에서 CSV UTF-8로 저장 후 업로드)', 'error');
+                }
+            };
+            reader.readAsText(file, 'UTF-8');
+            event.target.value = '';
+        }
+
+        function openConfirmModal(title, message, onConfirm) {
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-message').textContent = message;
+            confirmCallback = onConfirm;
+            document.getElementById('confirm-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeConfirmModal() {
+            document.getElementById('confirm-modal').classList.add('hidden');
+            confirmCallback = null;
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            const confirmOkBtn = document.getElementById('confirm-ok-btn');
+            if (confirmOkBtn) {
+                confirmOkBtn.addEventListener('click', () => {
+                    if (confirmCallback) confirmCallback();
+                    closeConfirmModal();
+                });
+            }
+
+            loadState();
+            renderAttendanceView();
+            updateSyncStatusUI(isSheetConnected() ? 'connected' : 'idle');
+            if (isSheetConnected()) {
+                syncFromGoogleSheet(false);
+            }
+            lucide.createIcons();
+        });
+    </script>
+</body>
+</html>
