@@ -489,9 +489,23 @@
             return `${y}-${m}-${day}`;
         }
 
+        function formatBirthDisplay(val) {
+            if (!val) return '';
+            const s = String(val).trim();
+            if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+            if (s.includes('T')) {
+                const d = new Date(s);
+                if (!isNaN(d.getTime())) return formatDate(d);
+            }
+            return s;
+        }
+
         function loadLocalData() {
             try {
-                members = JSON.parse(localStorage.getItem(STORAGE_KEY_MEMBERS) || '[]');
+                const savedMembers = JSON.parse(localStorage.getItem(STORAGE_KEY_MEMBERS) || '[]');
+                members = Array.isArray(savedMembers)
+                    ? savedMembers.map(m => ({ ...m, birth: formatBirthDisplay(m.birth) }))
+                    : [];
                 attendance = JSON.parse(localStorage.getItem(STORAGE_KEY_ATT) || '{}');
             } catch (e) {
                 members = [];
@@ -542,7 +556,9 @@
             try {
                 const res = await callBackend({ action: 'getAll' });
                 if (res && res.ok) {
-                    members = Array.isArray(res.members) ? res.members : [];
+                    members = Array.isArray(res.members)
+                        ? res.members.map(m => ({ ...m, birth: formatBirthDisplay(m.birth) }))
+                        : [];
                     attendance = res.attendance || {};
                     saveLocalData();
                     renderAll();
