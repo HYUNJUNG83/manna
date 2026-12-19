@@ -554,11 +554,11 @@
         }
 
         function renderAvatarHTML(m, sizeClass = 'w-11 h-11 text-base') {
-            if (m && m.photo) {
-                return `<img src="${m.photo}" alt="${m.name || ''}" class="${sizeClass} rounded-full object-cover border border-slate-200 shrink-0">`;
-            }
             const ch = m && m.name ? m.name.charAt(0) : '?';
             const bg = m && m.role === 'teacher' ? 'bg-slate-800 text-white' : 'bg-indigo-100 text-indigo-700';
+            if (m && m.photo && String(m.photo).trim() !== '') {
+                return `<div class="${sizeClass} rounded-full ${bg} font-extrabold flex items-center justify-center shrink-0 overflow-hidden border border-slate-200"><img src="${m.photo}" alt="${m.name || ''}" class="w-full h-full object-cover" onerror="this.style.display='none'; this.parentElement.textContent='${ch}';"></div>`;
+            }
             return `<div class="${sizeClass} rounded-full ${bg} font-extrabold flex items-center justify-center shrink-0">${ch}</div>`;
         }
 
@@ -753,6 +753,10 @@
             grid.innerHTML = list.map(m => {
                 const isBday = m.birth && Number(m.birth.split('-')[1]) === curMonth;
                 const groupLabel = m.role === 'teacher' ? (m.position || '교사') : `${m.grade}학년 ${m.ban}반`;
+                const subInfoParts = [];
+                if (m.role !== 'teacher' && m.school) subInfoParts.push(m.school);
+                if (m.birth) subInfoParts.push(m.birth);
+                const subInfoText = subInfoParts.join(' · ');
                 return `
                 <div onclick="openProfileModal('${m.id}')" class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm hover:border-indigo-300 transition cursor-pointer flex items-start gap-3">
                     ${renderAvatarHTML(m, 'w-12 h-12 text-lg')}
@@ -763,8 +767,8 @@
                             ${m.baptism ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700">${m.baptism}</span>` : ''}
                             ${isBday ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-50 text-rose-600">🎂 생일</span>` : ''}
                         </div>
-                        <div class="text-xs text-slate-500 truncate">${m.school || '학교 미입력'} ${m.birth ? '· ' + m.birth : ''}</div>
-                        <div class="text-xs text-slate-600">${m.phone || '연락처 미등록'}</div>
+                        ${subInfoText ? `<div class="text-xs text-slate-500 truncate">${subInfoText}</div>` : ''}
+                        ${m.phone ? `<div class="text-xs text-slate-600">${m.phone}</div>` : ''}
                     </div>
                 </div>`;
             }).join('');
@@ -902,68 +906,75 @@
             const m = members.find(x => x.id === memberId);
             if (!m) return;
             const avatarWrap = document.getElementById('profile-avatar-wrap');
-            avatarWrap.innerHTML = m.photo
-                ? `<img src="${m.photo}" alt="${m.name}" class="w-full h-full object-cover">`
-                : `<span>${m.name.charAt(0)}</span>`;
-
-            let p = 0, l = 0, a = 0;
-            Object.values(attendance).forEach(day => {
-                const st = day[m.id]?.status;
-                if (st === '출석') p++;
-                else if (st === '지각') l++;
-                else if (st === '결석') a++;
-            });
-
-            const groupText = m.role === 'teacher' ? (m.position || '교사') : `${m.grade}학년 ${m.ban}반`;
-            const attendBadge = val => {
-                if (!val) return '';
-                const cls = val === '출석' ? 'bg-emerald-50 text-emerald-700' : val === '타교회 출석' ? 'bg-sky-50 text-sky-700' : 'bg-slate-100 text-slate-600';
-                return `<span class="text-[11px] font-bold px-1.5 py-0.5 rounded ${cls}">${val}</span>`;
-            };
-
-            document.getElementById('profile-body').innerHTML = `
-                <div>
-                    <div class="flex items-center gap-2 flex-wrap">
-                        <h3 class="text-xl font-extrabold text-slate-900">${m.name}</h3>
-                        <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700">${groupText}</span>
-                        ${m.baptism ? `<span class="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">${m.baptism}</span>` : ''}
-                    </div>
-                    <p class="text-xs text-slate-500 mt-0.5">${m.gender || ''} ${m.school ? '· ' + m.school : ''} ${m.birth ? '· ' + m.birth : ''}</p>
-                </div>
-                <div class="grid grid-cols-3 gap-2 text-center bg-slate-50 p-2.5 rounded-xl border border-slate-100">
-                    <div><div class="text-[11px] text-slate-500">출석</div><div class="font-extrabold text-emerald-600">${p}</div></div>
-                    <div><div class="text-[11px] text-slate-500">지각</div><div class="font-extrabold text-amber-600">${l}</div></div>
-                    <div><div class="text-[11px] text-slate-500">결석</div><div class="font-extrabold text-rose-600">${a}</div></div>
-                </div>
-                <div class="space-y-2 text-sm">
-                    <div class="flex justify-between gap-2"><span class="text-slate-500">본인 연락처</span><a href="tel:${m.phone || ''}" class="font-semibold text-indigo-600">${m.phone || '-'}</a></div>
-                    ${m.role === 'student' ? `
-                    <div class="p-3 rounded-xl bg-indigo-50/50 border border-indigo-100 space-y-1.5 text-xs">
-                        <div class="flex items-center justify-between"><span class="text-slate-600 font-semibold">부(아버지)</span><span class="font-bold text-slate-800">${m.fatherName || '-'} ${m.fatherPhone ? `<a href="tel:${m.fatherPhone}" class="text-indigo-600 ml-1">${m.fatherPhone}</a>` : ''} ${attendBadge(m.fatherAttend)}</span></div>
-                        <div class="flex items-center justify-between"><span class="text-slate-600 font-semibold">모(어머니)</span><span class="font-bold text-slate-800">${m.motherName || '-'} ${m.motherPhone ? `<a href="tel:${m.motherPhone}" class="text-indigo-600 ml-1">${m.motherPhone}</a>` : ''} ${attendBadge(m.motherAttend)}</span></div>
-                        <div class="flex items-center justify-between"><span class="text-slate-600 font-semibold">형제 / 자매</span><span class="font-bold text-slate-800">${m.siblings || '-'}</span></div>
-                    </div>` : ''}
-                    <div class="flex justify-between gap-2"><span class="text-slate-500">주소</span><span class="font-medium text-right">${m.address || '-'}</span></div>
-                    <div class="p-3 rounded-xl bg-slate-50 border border-slate-100 text-xs text-slate-700">
-                        <div class="font-bold text-slate-500 mb-1">기도제목 / 특이사항</div>
-                        <div>${m.memo || '등록된 내용이 없습니다.'}</div>
-                    </div>
-                </div>`;
+            const initial = m.name ? m.name.charAt(0) : '?';
+            if (m.photo && String(m.photo).trim() !== '') {
+                avatarWrap.innerHTML = `<img src="${m.photo}" alt="${m.name}" class="w-full h-full object-cover" onerror="this.style.display='none'; this.parentElement.innerHTML='<span>${initial}</span>';">`;
+            } else {
+                avatarWrap.innerHTML = `<span>${initial}</span>`;
+            }
 
             document.getElementById('profile-edit-btn').onclick = () => {
                 closeProfileModal();
                 openMemberModal(m.role, m);
             };
             document.getElementById('profile-delete-btn').onclick = () => {
-                openConfirm('명부 삭제', `${m.name}님의 정보와 출결 기록을 삭제하시겠습니까?`, () => {
+                openConfirm('명단 삭제', `${m.name} 님의 정보와 출결 기록을 삭제하시겠습니까?`, () => {
                     members = members.filter(x => x.id !== m.id);
-                    Object.keys(attendance).forEach(dk => { delete attendance[dk][m.id]; });
+                    Object.keys(attendance).forEach(d => {
+                        if (attendance[d]) delete attendance[d][m.id];
+                    });
                     saveLocalData();
                     closeProfileModal();
                     renderAll();
                     callBackend({ action: 'deleteMember', memberId: m.id });
                 });
             };
+
+            const groupLabel = m.role === 'teacher' ? (m.position || '교사') : `${m.grade}학년 ${m.ban}반`;
+            const subInfo = [m.gender, m.role !== 'teacher' ? m.school : '', m.birth].filter(Boolean).join(' · ');
+
+            let pCnt = 0, lCnt = 0, aCnt = 0, oCnt = 0;
+            Object.keys(attendance).forEach(d => {
+                const st = attendance[d]?.[m.id]?.status;
+                if (st === '출석') pCnt++;
+                else if (st === '지각') lCnt++;
+                else if (st === '결석') aCnt++;
+                else if (st === '온라인') oCnt++;
+            });
+
+            const infoRows = [];
+            if (m.phone) infoRows.push(`<div class="flex justify-between gap-2"><span class="text-slate-500">본인 연락처</span><a href="tel:${m.phone}" class="font-bold text-indigo-600">${m.phone}</a></div>`);
+            if (m.baptism) infoRows.push(`<div class="flex justify-between gap-2"><span class="text-slate-500">세례 여부</span><span class="font-bold text-emerald-700">${m.baptism}</span></div>`);
+            if (m.role !== 'teacher') {
+                if (m.fatherName || m.fatherPhone || m.fatherAttend) {
+                    const fParts = [m.fatherName, m.fatherPhone, m.fatherAttend].filter(Boolean).join(' / ');
+                    infoRows.push(`<div class="flex justify-between gap-2"><span class="text-slate-500 shrink-0">부(아버지)</span><span class="font-semibold text-slate-800 text-right">${fParts}</span></div>`);
+                }
+                if (m.motherName || m.motherPhone || m.motherAttend) {
+                    const mParts = [m.motherName, m.motherPhone, m.motherAttend].filter(Boolean).join(' / ');
+                    infoRows.push(`<div class="flex justify-between gap-2"><span class="text-slate-500 shrink-0">모(어머니)</span><span class="font-semibold text-slate-800 text-right">${mParts}</span></div>`);
+                }
+                if (m.siblings) infoRows.push(`<div class="flex justify-between gap-2"><span class="text-slate-500 shrink-0">형제/자매</span><span class="font-semibold text-slate-800 text-right">${m.siblings}</span></div>`);
+            }
+            if (m.address) infoRows.push(`<div class="flex justify-between gap-2"><span class="text-slate-500 shrink-0">주소</span><span class="font-semibold text-slate-800 text-right">${m.address}</span></div>`);
+            if (m.memo) infoRows.push(`<div class="pt-2 border-t border-slate-100"><div class="text-xs text-slate-500 mb-1">기도제목 / 특이사항</div><div class="text-xs text-slate-700 bg-slate-50 p-2.5 rounded-lg whitespace-pre-wrap">${m.memo}</div></div>`);
+
+            document.getElementById('profile-body').innerHTML = `
+                <div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <h3 class="text-xl font-extrabold text-slate-900">${m.name}</h3>
+                        <span class="text-xs font-bold px-2.5 py-0.5 rounded-full ${m.role === 'teacher' ? 'bg-slate-800 text-white' : 'bg-indigo-50 text-indigo-700'}">${groupLabel}</span>
+                    </div>
+                    ${subInfo ? `<p class="text-xs text-slate-500 mt-1">${subInfo}</p>` : ''}
+                </div>
+                <div class="grid grid-cols-4 gap-2 text-center bg-slate-50 p-3 rounded-xl border border-slate-100">
+                    <div><div class="text-[11px] text-slate-500">출석</div><div class="text-base font-extrabold text-emerald-600">${pCnt}</div></div>
+                    <div><div class="text-[11px] text-slate-500">지각</div><div class="text-base font-extrabold text-amber-500">${lCnt}</div></div>
+                    <div><div class="text-[11px] text-slate-500">결석</div><div class="text-base font-extrabold text-rose-600">${aCnt}</div></div>
+                    <div><div class="text-[11px] text-slate-500">온라인</div><div class="text-base font-extrabold text-sky-600">${oCnt}</div></div>
+                </div>
+                ${infoRows.length > 0 ? `<div class="space-y-2 text-xs pt-1">${infoRows.join('')}</div>` : ''}
+            `;
             document.getElementById('profile-modal').classList.remove('hidden');
         }
 
@@ -973,29 +984,34 @@
 
         function renderStatsView() {
             const dateKey = document.getElementById('att-date').value || getLatestSundayStr();
-            document.getElementById('stats-date-label').textContent = dateKey;
+            const label = document.getElementById('stats-date-label');
+            if (label) label.textContent = dateKey;
             const dayRec = attendance[dateKey] || {};
             const bars = document.getElementById('stats-class-bars');
             let html = '';
+
             [1, 2, 3].forEach(g => {
                 for (let b = 1; b <= CLASS_CONFIG[g]; b++) {
-                    const clsMembers = members.filter(m => m.role === 'student' && Number(m.grade) === g && Number(m.ban) === b);
-                    const total = clsMembers.length;
-                    const present = clsMembers.filter(m => ['출석', '지각', '온라인'].includes(dayRec[m.id]?.status)).length;
-                    const pct = total ? Math.round((present / total) * 100) : 0;
+                    const clsStudents = members.filter(m => m.role === 'student' && Number(m.grade) === g && Number(m.ban) === b);
+                    const total = clsStudents.length;
+                    const attended = clsStudents.filter(m => {
+                        const st = dayRec[m.id]?.status;
+                        return st === '출석' || st === '지각' || st === '온라인';
+                    }).length;
+                    const pct = total > 0 ? Math.round((attended / total) * 100) : 0;
                     html += `
                     <div class="space-y-1">
-                        <div class="flex justify-between text-xs font-bold">
-                            <span class="text-slate-700">${g}학년 ${b}반</span>
-                            <span class="text-indigo-600">${present} / ${total}명 (${pct}%)</span>
+                        <div class="flex justify-between text-xs font-bold text-slate-700">
+                            <span>${g}학년 ${b}반</span>
+                            <span class="text-indigo-600">${attended}/${total}명 (${pct}%)</span>
                         </div>
                         <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
-                            <div class="h-full bg-indigo-600 rounded-full" style="width:${pct}%"></div>
+                            <div class="h-full bg-indigo-500 rounded-full transition-all" style="width:${pct}%"></div>
                         </div>
                     </div>`;
                 }
             });
-            bars.innerHTML = html;
+            if (bars) bars.innerHTML = html;
             renderBirthdayList();
         }
 
