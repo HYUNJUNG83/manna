@@ -539,6 +539,8 @@
         const STORAGE_KEY_ATT = 'manna_attendance_v2';
         const STORAGE_KEY_EVENTS = 'manna_events_v1';
         const STORAGE_KEY_SHEET_URL = 'manna_sheet_url_v2';
+        // 공유용 기본 Google Apps Script 웹 앱 URL (https://script.google.com/macros/s/.../exec)
+        const DEFAULT_SHEET_URL = 'https://script.google.com/macros/s/AKfycbz1iceNbC48hmFdLO5_RQnVIzugt_tX4HrbzUpatITOxUPuPNb-LjDCjho-gMbaT4rwFw/exec';
 
         let members = [];
         let attendance = {};
@@ -554,7 +556,9 @@
         }
 
         function getSheetUrl() {
-            return localStorage.getItem(STORAGE_KEY_SHEET_URL) || '';
+            const saved = localStorage.getItem(STORAGE_KEY_SHEET_URL);
+            if (saved) return saved;
+            return DEFAULT_SHEET_URL.startsWith('https://script.google.com/') ? DEFAULT_SHEET_URL : '';
         }
 
         function getLatestSundayStr() {
