@@ -118,6 +118,27 @@
                 </div>
                 <div id="stats-bars-container" class="space-y-3"></div>
             </div>
+
+            <!-- 개인별 출결 통계 -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h2 class="text-sm font-extrabold text-slate-800">개인별 출결 통계</h2>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <select id="person-stats-period" onchange="togglePersonStatsMonth(); renderPersonStats()" class="px-2.5 py-1.5 text-xs font-bold border border-slate-200 rounded-lg bg-white">
+                            <option value="all">전체 기간</option>
+                            <option value="month">선택 월만</option>
+                        </select>
+                        <input type="month" id="person-stats-month" onchange="renderPersonStats()" class="hidden px-2.5 py-1.5 text-xs font-bold border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                        <select id="person-stats-role" onchange="renderPersonStats()" class="px-2.5 py-1.5 text-xs font-bold border border-slate-200 rounded-lg bg-white">
+                            <option value="all">전체 (학생/교사)</option>
+                            <option value="student">학생만</option>
+                            <option value="teacher">교사만</option>
+                        </select>
+                        <input type="text" id="person-stats-search" oninput="renderPersonStats()" placeholder="이름 검색" class="px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg w-32 sm:w-40" />
+                    </div>
+                </div>
+                <div id="person-stats-container" class="space-y-4"></div>
+            </div>
         </section>
 
         <!-- 5. 이달의 생일자 탭 -->
@@ -304,6 +325,63 @@
         let events = [];
         let currentAttFilter = 'all';
 
+        const isPastorMember = (m) => m && m.role === 'teacher' && /목사|전도사|교역자|강도사/.test(String(m.position || ''));
+
+        const getTeacherRank = (m) => {
+            const pos = String(m.position || '');
+            if (/목사|전도사|교역자|강도사/.test(pos)) return 0;
+            if (/리더|부장|차장|총무|회장|임원/.test(pos)) return 1;
+            if (Number(m.grade) > 0 && Number(m.ban) > 0) return 2;
+            return 3;
+        };
+
+        const getTeacherBadgeClass = (m) => isPastorMember(m)
+            ? 'bg-purple-100 text-purple-800 border border-purple-200'
+            : 'bg-slate-800 text-white';
+
+        // 학년별 블루 계열 색상 설정 (1학년: 스카이블루, 2학년: 로열블루, 3학년: 인디고블루)
+        const getGradeTheme = (grade) => {
+            const g = Number(grade);
+            if (g === 1) {
+                return {
+                    header: 'bg-sky-500 text-white',
+                    headerSub: 'text-sky-100',
+                    badge: 'bg-sky-50 text-sky-700 border border-sky-200',
+                    avatar: 'bg-sky-100 text-sky-700',
+                    bar: 'bg-sky-500',
+                    rowTint: 'bg-sky-50/40'
+                };
+            }
+            if (g === 2) {
+                return {
+                    header: 'bg-blue-600 text-white',
+                    headerSub: 'text-blue-100',
+                    badge: 'bg-blue-50 text-blue-700 border border-blue-200',
+                    avatar: 'bg-blue-100 text-blue-700',
+                    bar: 'bg-blue-600',
+                    rowTint: 'bg-blue-50/40'
+                };
+            }
+            if (g === 3) {
+                return {
+                    header: 'bg-indigo-700 text-white',
+                    headerSub: 'text-indigo-100',
+                    badge: 'bg-indigo-50 text-indigo-700 border border-indigo-200',
+                    avatar: 'bg-indigo-100 text-indigo-700',
+                    bar: 'bg-indigo-700',
+                    rowTint: 'bg-indigo-50/40'
+                };
+            }
+            return {
+                header: 'bg-slate-700 text-white',
+                headerSub: 'text-slate-200',
+                badge: 'bg-slate-100 text-slate-700 border border-slate-200',
+                avatar: 'bg-slate-100 text-slate-700',
+                bar: 'bg-slate-700',
+                rowTint: 'bg-slate-50/50'
+            };
+        };
+
         function getSheetUrl() {
             return localStorage.getItem(STORAGE_KEY_SHEET_URL) || DEFAULT_SHEET_URL;
         }
@@ -414,7 +492,9 @@
                 return `<img src="${m.photo}" alt="${m.name || ''}" class="${sizeClass} rounded-full object-cover shrink-0 border border-slate-200 bg-white" />`;
             }
             const initial = (m.name || '?').slice(0, 1);
-            const bg = m.role === 'teacher' ? 'bg-slate-800 text-white' : 'bg-blue-100 text-blue-700';
+            const bg = m.role === 'teacher'
+                ? (isPastorMember(m) ? 'bg-purple-100 text-purple-800 border border-purple-200' : 'bg-slate-800 text-white')
+                : getGradeTheme(m.grade).avatar;
             return `<div class="${sizeClass} rounded-full ${bg} flex items-center justify-center font-extrabold shrink-0">${initial}</div>`;
         }
 
@@ -443,10 +523,15 @@
                 return wrap(`<span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-slate-100 text-slate-300 text-xs">-</span>`);
             };
 
-            const buildGroupCard = (title, groupMembers) => {
+            const buildGroupCard = (title, groupMembers, gradeNum = 0) => {
                 if (groupMembers.length === 0) return '';
+                const theme = getGradeTheme(gradeNum);
                 const sorted = [...groupMembers].sort((a, b) => {
                     if (a.role !== b.role) return a.role === 'teacher' ? -1 : 1;
+                    if (a.role === 'teacher') {
+                        const ra = getTeacherRank(a), rb = getTeacherRank(b);
+                        if (ra !== rb) return ra - rb;
+                    }
                     return (a.name || '').localeCompare(b.name || '', 'ko');
                 });
                 const teachers = sorted.filter(m => m.role === 'teacher').map(m => m.name).join(', ');
@@ -458,9 +543,9 @@
                         return `<td class="px-2 py-2 text-center cursor-pointer" ${tip} onclick="cycleMonthlyStatus('${m.id}','${d}')">${statusCell(rec.status, rec.note)}</td>`;
                     }).join('');
                     const badge = m.role === 'teacher'
-                        ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-800 text-white ml-1">${m.position || '교사'}</span>`
+                        ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${getTeacherBadgeClass(m)} ml-1">${m.position || '교사'}</span>`
                         : '';
-                    return `<tr class="border-t border-slate-100 ${m.role === 'teacher' ? 'bg-blue-50/40' : 'hover:bg-slate-50'}">
+                    return `<tr class="border-t border-slate-100 ${m.role === 'teacher' ? theme.rowTint : 'hover:bg-slate-50'}">
                         <td class="px-3 py-2 text-xs font-bold text-slate-800 whitespace-nowrap cursor-pointer" onclick="openProfileModal('${m.id}')">${m.name}${badge}</td>
                         ${cells}
                     </tr>`;
@@ -468,12 +553,12 @@
 
                 return `
                 <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
-                    <div class="px-4 py-2.5 bg-blue-600 text-white flex items-center justify-between flex-wrap gap-1">
+                    <div class="px-4 py-2.5 ${theme.header} flex items-center justify-between flex-wrap gap-1">
                         <div class="flex items-center flex-wrap">
                             <span class="text-sm font-extrabold">${title}</span>
                             ${teacherTag}
                         </div>
-                        <span class="text-xs text-blue-100 font-semibold">${sorted.length}명</span>
+                        <span class="text-xs ${theme.headerSub} font-semibold">${sorted.length}명</span>
                     </div>
                     <div class="overflow-x-auto">
                         <table class="w-full text-left border-collapse">
@@ -493,11 +578,11 @@
             [1, 2, 3].forEach(g => {
                 for (let b = 1; b <= CLASS_CONFIG[g]; b++) {
                     const gm = members.filter(m => Number(m.grade) === g && Number(m.ban) === b);
-                    html += buildGroupCard(`${g}학년 ${b}반`, gm);
+                    html += buildGroupCard(`${g}학년 ${b}반`, gm, g);
                 }
             });
             const unassigned = members.filter(m => !m.grade || !m.ban || Number(m.grade) === 0 || Number(m.ban) === 0);
-            html += buildGroupCard('부서 임원 / 무반 교사', unassigned);
+            html += buildGroupCard('부서 임원 / 무반 교사', unassigned, 0);
 
             container.innerHTML = html || `<div class="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-400">등록된 명단이 없습니다. 상단 [학생·교사 명부] 또는 [백업/CSV]에서 명단을 등록해 주세요.</div>`;
         }
@@ -555,11 +640,12 @@
                 const note = rec.note || '';
                 const showNoteInput = st === '결석' || note !== '';
                 const safeNote = note.replace(/"/g, '&quot;');
+                const theme = getGradeTheme(m.grade);
                 const badge = m.role === 'teacher'
-                    ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-800 text-white ml-1">${m.position || '교사'}</span>`
-                    : `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 ml-1">${m.grade}학년 ${m.ban}반</span>`;
+                    ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${getTeacherBadgeClass(m)} ml-1">${m.position || '교사'}</span>`
+                    : `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${theme.badge} ml-1">${m.grade}학년 ${m.ban}반</span>`;
                 return `
-                <div class="px-4 py-3 border-t border-slate-100 space-y-2 ${m.role === 'teacher' ? 'bg-blue-50/30' : ''}">
+                <div class="px-4 py-3 border-t border-slate-100 space-y-2 ${m.role === 'teacher' ? theme.rowTint : ''}">
                     <div class="flex items-center justify-between gap-3">
                         <div class="flex items-center gap-2.5 min-w-0 cursor-pointer" onclick="openProfileModal('${m.id}')">
                             ${renderAvatarHTML(m, 'w-9 h-9 text-xs')}
@@ -581,10 +667,15 @@
                 </div>`;
             };
 
-            const buildAttGroup = (title, groupMembers) => {
+            const buildAttGroup = (title, groupMembers, gradeNum = 0) => {
                 if (groupMembers.length === 0) return '';
+                const theme = getGradeTheme(gradeNum);
                 const sorted = [...groupMembers].sort((a, b) => {
                     if (a.role !== b.role) return a.role === 'teacher' ? -1 : 1;
+                    if (a.role === 'teacher') {
+                        const ra = getTeacherRank(a), rb = getTeacherRank(b);
+                        if (ra !== rb) return ra - rb;
+                    }
                     return (a.name || '').localeCompare(b.name || '', 'ko');
                 });
                 const teachers = sorted.filter(m => m.role === 'teacher').map(m => m.name).join(', ');
@@ -592,12 +683,12 @@
                 const pCount = sorted.filter(m => dayAtt[m.id]?.status === '출석').length;
                 return `
                 <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
-                    <div class="px-4 py-2.5 bg-blue-600 text-white flex items-center justify-between flex-wrap gap-1">
+                    <div class="px-4 py-2.5 ${theme.header} flex items-center justify-between flex-wrap gap-1">
                         <div class="flex items-center flex-wrap">
                             <span class="text-sm font-extrabold">${title}</span>
                             ${teacherTag}
                         </div>
-                        <span class="text-xs text-blue-100 font-semibold">출석 ${pCount}/${sorted.length}명</span>
+                        <span class="text-xs ${theme.headerSub} font-semibold">출석 ${pCount}/${sorted.length}명</span>
                     </div>
                     <div>${sorted.map(renderMemberRow).join('')}</div>
                 </div>`;
@@ -607,11 +698,11 @@
             [1, 2, 3].forEach(g => {
                 for (let b = 1; b <= CLASS_CONFIG[g]; b++) {
                     const gm = list.filter(m => Number(m.grade) === g && Number(m.ban) === b);
-                    html += buildAttGroup(`${g}학년 ${b}반`, gm);
+                    html += buildAttGroup(`${g}학년 ${b}반`, gm, g);
                 }
             });
             const unassigned = list.filter(m => !m.grade || !m.ban || Number(m.grade) === 0 || Number(m.ban) === 0);
-            html += buildAttGroup('부서 임원 / 무반 교사', unassigned);
+            html += buildAttGroup('부서 임원 / 무반 교사', unassigned, 0);
 
             document.getElementById('att-list-container').innerHTML = html || `<div class="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-400">표시할 인원이 없습니다.</div>`;
         }
@@ -721,14 +812,6 @@
                 return `${m.name} ${m.phone || ''} ${m.school || ''} ${m.position || ''}`.toLowerCase().includes(q);
             });
 
-            const getTeacherRank = (m) => {
-                const pos = String(m.position || '');
-                if (/목사|전도사|교역자|강도사/.test(pos)) return 0;
-                if (/리더|부장|차장|총무|회장|임원/.test(pos)) return 1;
-                if (Number(m.grade) > 0 && Number(m.ban) > 0) return 2;
-                return 3;
-            };
-
             const teachers = filtered
                 .filter(m => m.role === 'teacher')
                 .sort((a, b) => {
@@ -764,7 +847,7 @@
                     <div class="min-w-0 flex-1">
                         <div class="flex items-center gap-1.5 flex-wrap">
                             <span class="text-sm font-extrabold text-slate-900 truncate">${m.name}</span>
-                            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${m.role === 'teacher' ? 'bg-slate-800 text-white' : 'bg-blue-50 text-blue-700'}">${m.role === 'teacher' ? (m.position || '교사') : (Number(m.grade) > 0 && Number(m.ban) > 0 ? `${m.grade}학년 ${m.ban}반` : '미배정')}</span>
+                            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${m.role === 'teacher' ? getTeacherBadgeClass(m) : getGradeTheme(m.grade).badge}">${m.role === 'teacher' ? (m.position || '교사') : (Number(m.grade) > 0 && Number(m.ban) > 0 ? `${m.grade}학년 ${m.ban}반` : '미배정')}</span>
                         </div>
                         <div class="text-xs text-slate-500 truncate">${m.role === 'teacher' && Number(m.grade) > 0 && Number(m.ban) > 0 ? `${m.grade}학년 ${m.ban}반 · ` : ''}${m.phone || '연락처 미입력'}</div>
                     </div>
@@ -800,11 +883,17 @@
             document.getElementById('stats-date-label').textContent = date;
             const dayAtt = attendance[date] || {};
             const bars = [];
+
+            const teachers = members.filter(m => m.role === 'teacher');
+            const tp = teachers.filter(m => dayAtt[m.id]?.status === '출석').length;
+            bars.push({ label: '교사 전체', present: tp, total: teachers.length, color: 'bg-slate-800' });
+
             [1, 2, 3].forEach(g => {
+                const theme = getGradeTheme(g);
                 for (let b = 1; b <= CLASS_CONFIG[g]; b++) {
                     const st = members.filter(m => m.role === 'student' && Number(m.grade) === g && Number(m.ban) === b);
                     const p = st.filter(m => dayAtt[m.id]?.status === '출석').length;
-                    bars.push({ label: `${g}학년 ${b}반`, present: p, total: st.length, color: 'bg-blue-600' });
+                    bars.push({ label: `${g}학년 ${b}반`, present: p, total: st.length, color: theme.bar });
                 }
             });
             document.getElementById('stats-bars-container').innerHTML = bars.map(b => {
@@ -820,7 +909,131 @@
                     </div>
                 </div>`;
             }).join('');
+            renderPersonStats();
             renderBirthdayList();
+        }
+
+        function togglePersonStatsMonth() {
+            const period = document.getElementById('person-stats-period')?.value || 'all';
+            const monthEl = document.getElementById('person-stats-month');
+            if (monthEl) {
+                monthEl.classList.toggle('hidden', period !== 'month');
+            }
+        }
+
+        function renderPersonStats() {
+            const container = document.getElementById('person-stats-container');
+            if (!container) return;
+
+            const period = document.getElementById('person-stats-period')?.value || 'all';
+            const roleFilter = document.getElementById('person-stats-role')?.value || 'all';
+            const query = (document.getElementById('person-stats-search')?.value || '').trim().toLowerCase();
+            const targetMonth = document.getElementById('person-stats-month')?.value || (document.getElementById('att-date')?.value || '').slice(0, 7);
+
+            const dateKeys = Object.keys(attendance).filter(d => {
+                if (period === 'month' && targetMonth) return d.startsWith(targetMonth);
+                return true;
+            });
+
+            const calcStats = (m) => {
+                let present = 0, absent = 0;
+                dateKeys.forEach(d => {
+                    const st = attendance[d]?.[m.id]?.status || '';
+                    if (st === '출석') present++;
+                    else if (st === '결석') absent++;
+                });
+                const total = present + absent;
+                const rate = total > 0 ? Math.round((present / total) * 100) : 0;
+                return { present, absent, total, rate };
+            };
+
+            const students = members
+                .filter(m => m.role === 'student')
+                .filter(m => !query || (m.name || '').toLowerCase().includes(query))
+                .sort((a, b) => {
+                    const ga = Number(a.grade) || 99, gb = Number(b.grade) || 99;
+                    if (ga !== gb) return ga - gb;
+                    const ba = Number(a.ban) || 99, bb = Number(b.ban) || 99;
+                    if (ba !== bb) return ba - bb;
+                    return (a.name || '').localeCompare(b.name || '', 'ko');
+                });
+
+            const teachers = members
+                .filter(m => m.role === 'teacher')
+                .filter(m => !query || (m.name || '').toLowerCase().includes(query))
+                .sort((a, b) => {
+                    const ra = getTeacherRank(a), rb = getTeacherRank(b);
+                    if (ra !== rb) return ra - rb;
+                    if (ra === 2) {
+                        const ga = Number(a.grade) || 99, gb = Number(b.grade) || 99;
+                        if (ga !== gb) return ga - gb;
+                        const ba = Number(a.ban) || 99, bb = Number(b.ban) || 99;
+                        if (ba !== bb) return ba - bb;
+                    }
+                    return (a.name || '').localeCompare(b.name || '', 'ko');
+                });
+
+            const renderTableSection = (title, list, accentClass) => {
+                if (list.length === 0) return '';
+                const rows = list.map(m => {
+                    const s = calcStats(m);
+                    const isP = isPastorMember(m);
+                    const theme = getGradeTheme(m.grade);
+                    const badge = m.role === 'teacher'
+                        ? `<span class="text-[10px] px-2 py-0.5 rounded-full font-bold ${getTeacherBadgeClass(m)}">${m.position || '교사'}</span>`
+                        : `<span class="text-[10px] px-2 py-0.5 rounded-full ${theme.badge} font-bold">${Number(m.grade) > 0 && Number(m.ban) > 0 ? `${m.grade}학년 ${m.ban}반` : '미배정'}</span>`;
+                    const barColor = m.role === 'teacher' ? (isP ? 'bg-purple-600' : 'bg-slate-700') : theme.bar;
+
+                    return `
+                        <tr class="border-t border-slate-100 hover:bg-slate-50/70">
+                            <td class="px-3 py-2 text-xs font-bold text-slate-800 whitespace-nowrap cursor-pointer" onclick="openProfileModal('${m.id}')">${m.name}</td>
+                            <td class="px-3 py-2 whitespace-nowrap">${badge}</td>
+                            <td class="px-3 py-2 text-center text-xs font-bold text-emerald-700">${s.present}</td>
+                            <td class="px-3 py-2 text-center text-xs font-bold text-rose-600">${s.absent}</td>
+                            <td class="px-3 py-2 min-w-[140px]">
+                                <div class="flex items-center gap-2">
+                                    <div class="flex-1 bg-slate-100 rounded-full h-2 overflow-hidden">
+                                        <div class="${barColor} h-2 rounded-full" style="width:${s.rate}%"></div>
+                                    </div>
+                                    <span class="text-xs font-bold text-slate-600 w-9 text-right">${s.rate}%</span>
+                                </div>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+
+                return `
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between px-1">
+                            <h3 class="text-xs font-extrabold ${accentClass}">${title} (${list.length}명)</h3>
+                        </div>
+                        <div class="overflow-x-auto border border-slate-200 rounded-xl bg-white">
+                            <table class="w-full text-left border-collapse">
+                                <thead class="bg-slate-50 text-[11px] text-slate-500 border-b border-slate-200">
+                                    <tr>
+                                        <th class="px-3 py-2 font-bold">이름</th>
+                                        <th class="px-3 py-2 font-bold">구분</th>
+                                        <th class="px-3 py-2 text-center font-bold">출석</th>
+                                        <th class="px-3 py-2 text-center font-bold">결석</th>
+                                        <th class="px-3 py-2 font-bold">출석률</th>
+                                    </tr>
+                                </thead>
+                                <tbody>${rows}</tbody>
+                            </table>
+                        </div>
+                    </div>
+                `;
+            };
+
+            let html = '';
+            if (roleFilter === 'all' || roleFilter === 'student') {
+                html += renderTableSection('학생 개인별 출결', students, 'text-blue-700');
+            }
+            if (roleFilter === 'all' || roleFilter === 'teacher') {
+                html += renderTableSection('교사 개인별 출결', teachers, 'text-slate-700');
+            }
+
+            container.innerHTML = html || `<p class="text-xs text-slate-400 text-center py-6">표시할 출결 데이터가 없습니다.</p>`;
         }
 
         function renderBirthdayList() {
@@ -833,7 +1046,6 @@
                 return;
             }
 
-            const isPastor = (m) => m.role === 'teacher' && /목사|전도사|교역자|강도사/.test(String(m.position || ''));
             const byDate = (a, b) => Number(String(a.birth).split('-')[2] || 0) - Number(String(b.birth).split('-')[2] || 0);
 
             const teachers = list.filter(m => m.role === 'teacher').sort(byDate);
@@ -860,13 +1072,13 @@
                 makeGroup(
                     '교사',
                     teachers,
-                    (m) => isPastor(m) ? 'bg-purple-100 text-purple-800 border border-purple-200' : 'bg-slate-800 text-white',
-                    (m) => (m.position || (isPastor(m) ? '교역자' : '교사'))
+                    (m) => getTeacherBadgeClass(m),
+                    (m) => (m.position || (isPastorMember(m) ? '교역자' : '교사'))
                 ),
                 makeGroup(
                     '학생',
                     students,
-                    () => 'bg-blue-50 text-blue-700 border border-blue-200',
+                    (m) => getGradeTheme(m.grade).badge,
                     (m) => (Number(m.grade) > 0 && Number(m.ban) > 0 ? `${m.grade}-${m.ban}` : '학생')
                 )
             ].join('');
@@ -1080,6 +1292,7 @@
             const def = getDefaultDateInfo();
             document.getElementById('monthly-picker').value = def.month;
             document.getElementById('event-month-picker').value = def.month;
+            document.getElementById('person-stats-month').value = def.month;
             document.getElementById('att-date').value = def.sunday;
             document.getElementById('ev-date').value = def.sunday;
             document.getElementById('ev-end-date').value = def.sunday;
