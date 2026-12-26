@@ -40,7 +40,6 @@
             <button id="nav-members" onclick="switchTab('members')" class="tab-inactive px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition">학생·교사 명부</button>
             <button id="nav-stats" onclick="switchTab('stats')" class="tab-inactive px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition">출결 통계</button>
             <button id="nav-birthday" onclick="switchTab('birthday')" class="tab-inactive px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition">이달의 생일자</button>
-            <button id="nav-events" onclick="switchTab('events')" class="tab-inactive px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition">월별 행사</button>
         </nav>
 
         <!-- 1. 주일 출석체크 탭 -->
@@ -151,47 +150,6 @@
                 <div id="birthday-list-container" class="flex flex-wrap gap-2"></div>
             </div>
         </section>
-
-        <!-- 6. 월별 행사 탭 -->
-        <section id="tab-events" class="hidden space-y-4">
-            <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                    <h2 class="text-sm font-extrabold text-slate-800">월별 행사 관리</h2>
-                    <input type="month" id="event-month-picker" onchange="renderEventsView()" class="px-3 py-1.5 text-xs font-bold border border-slate-200 rounded-lg" />
-                </div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
-                    <div>
-                        <label class="block text-[10px] font-bold text-slate-500 mb-1">시작일</label>
-                        <input type="date" id="ev-date" onchange="syncEventEndDate()" class="w-full px-2.5 py-2 text-xs border border-slate-200 rounded-lg" />
-                    </div>
-                    <div>
-                        <label class="block text-[10px] font-bold text-slate-500 mb-1">종료일 (1박 2일 등 선택)</label>
-                        <input type="date" id="ev-end-date" class="w-full px-2.5 py-2 text-xs border border-slate-200 rounded-lg" />
-                    </div>
-                    <div>
-                        <label class="block text-[10px] font-bold text-slate-500 mb-1">분류</label>
-                        <select id="ev-category" class="w-full px-2.5 py-2 text-xs border border-slate-200 rounded-lg bg-white">
-                            <option value="예배/절기">예배/절기</option>
-                            <option value="수련회/캠프">수련회/캠프</option>
-                            <option value="교사모임">교사모임</option>
-                            <option value="친교/행사">친교/행사</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-[10px] font-bold text-slate-500 mb-1">행사명</label>
-                        <input type="text" id="ev-title" placeholder="예: 겨울 수련회" class="w-full px-2.5 py-2 text-xs border border-slate-200 rounded-lg" />
-                    </div>
-                </div>
-                <div class="flex flex-wrap gap-2 items-center">
-                    <button type="button" onclick="setEventDuration(0)" class="px-2 py-1 text-[11px] font-bold rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200">당일</button>
-                    <button type="button" onclick="setEventDuration(1)" class="px-2 py-1 text-[11px] font-bold rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100">1박 2일</button>
-                    <button type="button" onclick="setEventDuration(2)" class="px-2 py-1 text-[11px] font-bold rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100">2박 3일</button>
-                    <input type="text" id="ev-memo" placeholder="메모 (장소, 시간 등)" class="flex-1 min-w-[160px] px-2.5 py-2 text-xs border border-slate-200 rounded-lg" />
-                    <button onclick="addEvent()" class="px-4 py-2 rounded-lg bg-blue-600 text-white text-xs font-bold hover:bg-blue-700">+ 행사 추가</button>
-                </div>
-            </div>
-            <div id="events-list-container" class="space-y-2.5"></div>
-        </section>
     </main>
 
     <!-- Google 시트 연결 모달 -->
@@ -216,6 +174,7 @@
                     CSV로 학생 인적사항 대체 업로드
                     <input type="file" accept=".csv" class="hidden" onchange="handleStudentCsvUpload(event)" />
                 </label>
+                <button onclick="exportAttendanceMatrixCSV()" class="w-full px-3 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700">개인별 일자별 출결 엑셀(CSV) 다운로드</button>
                 <button onclick="exportJSON()" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50">전체 데이터 JSON 백업 다운로드</button>
                 <button onclick="confirmClearAllData()" class="w-full px-3 py-2 rounded-xl bg-rose-50 text-rose-700 text-xs font-bold hover:bg-rose-100">로컬 데이터 초기화</button>
             </div>
@@ -458,7 +417,7 @@
         }
 
         function switchTab(tab) {
-            ['attendance', 'monthly', 'members', 'stats', 'birthday', 'events'].forEach(t => {
+            ['attendance', 'monthly', 'members', 'stats', 'birthday'].forEach(t => {
                 document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
                 const btn = document.getElementById(`nav-${t}`);
                 btn.className = `${t === tab ? 'tab-active' : 'tab-inactive'} px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition`;
@@ -705,102 +664,6 @@
             html += buildAttGroup('부서 임원 / 무반 교사', unassigned, 0);
 
             document.getElementById('att-list-container').innerHTML = html || `<div class="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-400">표시할 인원이 없습니다.</div>`;
-        }
-
-        function syncEventEndDate() {
-            const start = document.getElementById('ev-date').value;
-            const endEl = document.getElementById('ev-end-date');
-            if (!endEl.value || endEl.value < start) {
-                endEl.value = start;
-            }
-        }
-
-        function setEventDuration(nights) {
-            const start = document.getElementById('ev-date').value;
-            if (!start) return;
-            const [y, m, d] = start.split('-').map(Number);
-            const dt = new Date(y, m - 1, d + nights);
-            const yy = dt.getFullYear();
-            const mm = String(dt.getMonth() + 1).padStart(2, '0');
-            const dd = String(dt.getDate()).padStart(2, '0');
-            document.getElementById('ev-end-date').value = `${yy}-${mm}-${dd}`;
-        }
-
-        function getEventDurationBadge(startDate, endDate) {
-            if (!startDate || !endDate || endDate <= startDate) return '';
-            const s = new Date(startDate + 'T00:00:00');
-            const e = new Date(endDate + 'T00:00:00');
-            const nights = Math.round((e - s) / 86400000);
-            if (nights <= 0) return '';
-            return `${nights}박 ${nights + 1}일`;
-        }
-
-        function parseEventDisplay(ev) {
-            const rawMemo = String(ev.memo || '');
-            let endDate = ev.endDate || '';
-            let cleanMemo = rawMemo;
-            const m = rawMemo.match(/^\[종료:(\d{4}-\d{2}-\d{2})\]\s*/);
-            if (m) {
-                if (!endDate) endDate = m[1];
-                cleanMemo = rawMemo.slice(m[0].length);
-            }
-            return { endDate, cleanMemo };
-        }
-
-        function renderEventsView() {
-            const ym = document.getElementById('event-month-picker').value;
-            const list = events.filter(ev => {
-                const start = ev.date || '';
-                const { endDate } = parseEventDisplay(ev);
-                if (start.startsWith(ym)) return true;
-                if (endDate && endDate.startsWith(ym)) return true;
-                return false;
-            }).sort((a, b) => (a.date || '').localeCompare(b.date || ''));
-
-            document.getElementById('events-list-container').innerHTML = list.map(ev => {
-                const { endDate, cleanMemo } = parseEventDisplay(ev);
-                const dur = getEventDurationBadge(ev.date, endDate);
-                const dateLabel = dur ? `${ev.date} ~ ${endDate}` : ev.date;
-                return `
-                <div class="bg-white rounded-xl border border-slate-200 p-3.5 flex items-center justify-between gap-3">
-                    <div>
-                        <div class="flex flex-wrap items-center gap-2">
-                            <span class="text-xs font-extrabold text-blue-600">${dateLabel}</span>
-                            ${dur ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700">${dur}</span>` : ''}
-                            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700">${ev.category}</span>
-                        </div>
-                        <div class="text-sm font-bold text-slate-900 mt-1">${ev.title}</div>
-                        ${cleanMemo ? `<div class="text-xs text-slate-500 mt-0.5">${cleanMemo}</div>` : ''}
-                    </div>
-                    <button onclick="deleteEvent('${ev.id}')" class="px-2.5 py-1 text-xs font-bold rounded-lg bg-rose-50 text-rose-600">삭제</button>
-                </div>`;
-            }).join('') || `<div class="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-400">등록된 행사가 없습니다.</div>`;
-        }
-
-        function addEvent() {
-            const date = document.getElementById('ev-date').value;
-            let endDate = document.getElementById('ev-end-date').value || date;
-            if (endDate < date) endDate = date;
-            const title = document.getElementById('ev-title').value.trim();
-            const category = document.getElementById('ev-category').value;
-            const rawMemo = document.getElementById('ev-memo').value.trim();
-            if (!date || !title) return;
-            const memo = endDate > date ? `[종료:${endDate}] ${rawMemo}`.trim() : rawMemo;
-            const ev = { id: 'ev_' + Date.now(), date, endDate, title, category, memo };
-            events.push(ev);
-            saveLocalData();
-            document.getElementById('ev-title').value = '';
-            document.getElementById('ev-memo').value = '';
-            document.getElementById('ev-end-date').value = date;
-            renderEventsView();
-            callBackend({ action: 'upsertEvent', event: ev });
-        }
-
-        function deleteEvent(id) {
-            events = events.filter(e => e.id !== id);
-            saveLocalData();
-            renderEventsView();
-            callBackend({ action: 'deleteEvent', eventId: id });
         }
 
         function renderMembersView() {
@@ -1104,6 +967,68 @@
             closeBackupModal();
             renderAll();
         }
+        function exportAttendanceMatrixCSV() {
+            const dates = Object.keys(attendance).sort();
+            const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+
+            const students = members
+                .filter(m => m.role === 'student')
+                .sort((a, b) => {
+                    const ga = Number(a.grade) || 99, gb = Number(b.grade) || 99;
+                    if (ga !== gb) return ga - gb;
+                    const ba = Number(a.ban) || 99, bb = Number(b.ban) || 99;
+                    if (ba !== bb) return ba - bb;
+                    return (a.name || '').localeCompare(b.name || '', 'ko');
+                });
+
+            const teachers = members
+                .filter(m => m.role === 'teacher')
+                .sort((a, b) => {
+                    const ra = getTeacherRank(a), rb = getTeacherRank(b);
+                    if (ra !== rb) return ra - rb;
+                    if (ra === 2) {
+                        const ga = Number(a.grade) || 99, gb = Number(b.grade) || 99;
+                        if (ga !== gb) return ga - gb;
+                        const ba = Number(a.ban) || 99, bb = Number(b.ban) || 99;
+                        if (ba !== bb) return ba - bb;
+                    }
+                    return (a.name || '').localeCompare(b.name || '', 'ko');
+                });
+
+            const ordered = [...students, ...teachers];
+            const header = ['구분', '학년/반 또는 직분', '이름', '출석', '결석', '출석률(%)', ...dates];
+            const rows = [header.map(esc).join(',')];
+
+            ordered.forEach(m => {
+                const roleLabel = m.role === 'teacher' ? '교사' : '학생';
+                const groupLabel = m.role === 'teacher'
+                    ? (m.position || '교사')
+                    : (Number(m.grade) > 0 && Number(m.ban) > 0 ? `${m.grade}학년 ${m.ban}반` : '미배정');
+
+                let present = 0, absent = 0;
+                const dateCols = dates.map(d => {
+                    const rec = attendance[d]?.[m.id] || {};
+                    const st = rec.status || '';
+                    if (st === '출석') { present++; return 'O'; }
+                    if (st === '결석') {
+                        absent++;
+                        return rec.note ? `X(${rec.note})` : 'X';
+                    }
+                    return '';
+                });
+                const total = present + absent;
+                const rate = total > 0 ? Math.round((present / total) * 100) : 0;
+                rows.push([roleLabel, groupLabel, m.name, present, absent, rate, ...dateCols].map(esc).join(','));
+            });
+
+            const bom = '\uFEFF';
+            const blob = new Blob([bom + rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `만나중등부_개인별_일자별_출결_${new Date().toISOString().slice(0, 10)}.csv`;
+            a.click();
+        }
+
         function exportJSON() {
             const blob = new Blob([JSON.stringify({ members, attendance, events }, null, 2)], { type: 'application/json' });
             const a = document.createElement('a');
@@ -1283,7 +1208,6 @@
         function renderAll() {
             renderMonthlyView();
             renderAttendanceView();
-            renderEventsView();
             renderMembersView();
             renderStatsView();
         }
@@ -1291,11 +1215,8 @@
         document.addEventListener('DOMContentLoaded', () => {
             const def = getDefaultDateInfo();
             document.getElementById('monthly-picker').value = def.month;
-            document.getElementById('event-month-picker').value = def.month;
             document.getElementById('person-stats-month').value = def.month;
             document.getElementById('att-date').value = def.sunday;
-            document.getElementById('ev-date').value = def.sunday;
-            document.getElementById('ev-end-date').value = def.sunday;
             const bSel = document.getElementById('birth-month-select');
             bSel.innerHTML = Array.from({ length: 12 }, (_, i) => `<option value="${i+1}">${i+1}월</option>`).join('');
             bSel.value = def.birthMonth;
